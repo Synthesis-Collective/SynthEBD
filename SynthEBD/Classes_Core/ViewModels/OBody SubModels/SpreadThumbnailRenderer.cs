@@ -328,6 +328,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
                         shape => vm.GetShapeBoneInfo(shape),
                         regions,
                         shape => vm.BodyShape().GetZeroedShapePositions(shape, 0),
+                        shape => vm.GetShapeIndices(shape),
                         out var pos)
                         ? pos
                         : null;

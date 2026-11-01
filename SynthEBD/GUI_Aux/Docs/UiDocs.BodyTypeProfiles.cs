@@ -74,7 +74,7 @@ public static partial class UiDocs
 
         Add("BodyTypeProfiles.PickAsCoordinate",
             layperson: "While checked (together with capture), clicked vertices are saved by position instead of by number, so they survive body mods that renumber their meshes.",
-            technical: "Captured picks are stored as KeyVertexStrategy.Coordinate rows: the vertex's zeroed-space (sliders-0) position is persisted and matched to the nearest vertex on the current zeroed mesh at evaluation, instead of trusting a raw Explicit index. An existing row converts by switching its Strategy dropdown to Coordinate.",
+            technical: "Captured picks are stored as KeyVertexStrategy.Coordinate rows: the vertex's zeroed-space (sliders-0) position is persisted and resolved against the current zeroed mesh at evaluation (the vertex at that position, or else the closest point on the surface), instead of trusting a raw Explicit index. An existing row converts by switching its Strategy dropdown to Coordinate.",
             motivation: "Explicit indices break when a body variant is rebuilt with different vertex numbering; coordinate anchoring keeps naming the same anatomy across rebuilds.");
 
         Add("BodyTypeProfiles.CaptureSelectedPicks",
@@ -99,7 +99,7 @@ public static partial class UiDocs
 
         Add("BodyTypeProfiles.KeyVertexCoordinate",
             layperson: "The saved 3D position of this Coordinate-type Key Vertex, in the body's neutral (all-sliders-zero) shape.",
-            technical: "Read-only display of CoordX/Y/Z, captured at pick time on the sliders-0 mesh. At evaluation the position is matched to the nearest vertex on the current zeroed mesh and that vertex's deformed position feeds measurements; re-pick with 'Pick as coordinate' enabled to move it.",
+            technical: "Read-only display of CoordX/Y/Z, captured at pick time on the sliders-0 mesh. At evaluation a vertex within 0.001 of the position is used as-is (every in-app pick); otherwise the position is projected onto the zeroed surface (MeasurementMath.ResolveCoordinateAnchor: triangle + barycentric weights) and the same blend of the triangle's deformed vertices feeds measurements, so a profile carried over from another body type's mesh keeps the exact anatomy instead of snapping to a vertex up to half an edge away. Without triangle data it falls back to the nearest vertex. The marker shows the dominant vertex. Re-pick with 'Pick as coordinate' enabled to move it.",
             motivation: "Showing the anchor makes it obvious the row is position-based rather than index-based, and offers a sanity check that the stored point is where you think it is.");
 
         // ---------- Regions tab ----------

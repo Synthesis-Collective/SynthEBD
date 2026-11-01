@@ -277,7 +277,7 @@ public static class BodySlideMeasurementEvaluator
                         result.FailedMeasurements[def.Name] = rreason;
                     continue;
                 }
-                if (MeasurementMath.TryEvaluate(def, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out float v))
+                if (MeasurementMath.TryEvaluate(def, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, mesh.Indices, out float v))
                 {
                     result.Measurements[def.Name] = v;
                 }
@@ -877,7 +877,7 @@ public static class BodySlideMeasurementEvaluator
             for (int i = 0; i < 4; i++)
             {
                 if (!MeasurementMath.TryResolveKeyVertex(def.VertexRefNames[i], keyVertsByName, lookup, shapeLookup, boneLookup,
-                        resolvedRegions, zeroedShapeLookup, out var p))
+                        resolvedRegions, zeroedShapeLookup, indicesLookup, out var p))
                 {
                     reason = MeasurementFailureReason.MissingKeyVertex;
                     return false;

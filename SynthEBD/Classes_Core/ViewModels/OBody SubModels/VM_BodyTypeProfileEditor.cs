@@ -8591,6 +8591,7 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
                 shape => viewer.GetShapeBoneInfo(shape),
                 resolvedRegions,
                 shape => viewer.BodyShape().GetZeroedShapePositions(shape, 0),
+                shape => viewer.GetShapeIndices(shape),
                 out float v))
             {
                 m.LiveValue = v;

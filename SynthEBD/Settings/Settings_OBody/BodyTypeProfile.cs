@@ -150,9 +150,10 @@ public enum KeyVertexStrategy
     /// <summary>A hybrid of <see cref="Explicit"/> and <see cref="Region"/>: the author picks one exact
     /// vertex in the viewer like Explicit, but instead of the raw index the vertex's <b>zeroed-space
     /// position</b> (<see cref="NamedKeyVertex.CoordX"/>/<see cref="NamedKeyVertex.CoordY"/>/<see cref="NamedKeyVertex.CoordZ"/>,
-    /// captured on the sliders-0 mesh at weight 0) is stored. At evaluation the position is matched to the
-    /// nearest vertex on the current zeroed mesh by <c>RegionVolumeEvaluator.MatchNearestVertex</c>, and
-    /// that index's <em>deformed</em> position is used for the measurement. This makes the handle agnostic
+    /// captured on the sliders-0 mesh at weight 0) is stored. At evaluation the position is resolved on the
+    /// current zeroed mesh by <c>MeasurementMath.ResolveCoordinateAnchor</c> -- the vertex at that position, or
+    /// else the closest surface point (triangle + barycentrics) -- and the matching <em>deformed</em> position
+    /// is used for the measurement. This makes the handle agnostic
     /// to the actual vertex index — and to index renumbering when a body type variant is built — while
     /// still naming a single precise point rather than a region + criterion.
     /// <see cref="NamedKeyVertex.VertexIndex"/> is kept only as a non-authoritative match hint /
@@ -360,9 +361,9 @@ public class NamedKeyVertex
     public string RegionRefName { get; set; } = "";
 
     /// <summary>The picked vertex's position in zeroed (sliders-0) space, captured at weight 0. Only
-    /// consulted when <see cref="Strategy"/> = <see cref="KeyVertexStrategy.Coordinate"/>; matched to the
-    /// nearest current zeroed vertex at evaluation time (renumber-stable, like a <see cref="RegionVertexEdit"/>
-    /// position). All-zero by default, so older JSON deserializes unchanged.</summary>
+    /// consulted when <see cref="Strategy"/> = <see cref="KeyVertexStrategy.Coordinate"/>; resolved against the
+    /// current zeroed mesh at evaluation time (a coinciding vertex, else the closest surface point; renumber-
+    /// stable, like a <see cref="RegionVertexEdit"/> position). All-zero by default, so older JSON deserializes unchanged.</summary>
     public float CoordX { get; set; }
     public float CoordY { get; set; }
     public float CoordZ { get; set; }
@@ -1054,9 +1055,15 @@ public static class MeasurementMath
 
     /// <param name="zeroedShapeLookup">Per-shape zeroed (sliders-0, weight-0) positions. Consulted only by
     /// <see cref="KeyVertexStrategy.Coordinate"/> key vertices, which match their stored position to the
-    /// nearest current zeroed vertex. Pass null when no Coordinate rows are in play — such a row then
+    /// nearest current zeroed vertex (this overload has no triangles, so no surface point). Pass null when no Coordinate rows are in play — such a row then
     /// degrades to its cached <see cref="NamedKeyVertex.VertexIndex"/>, like Explicit.</param>
     public static bool TryEvaluate(MeasurementDefinition def, IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName, VertexLookup lookup, ShapePositionsLookup? shapeLookup, ShapeBoneInfoLookup? boneLookup, IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions, ShapePositionsLookup? zeroedShapeLookup, out float value)
+        => TryEvaluate(def, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, null, out value);
+
+    /// <param name="indicesLookup">Per-shape triangle index buffer. With it (and <paramref name="zeroedShapeLookup"/>)
+    /// a <see cref="KeyVertexStrategy.Coordinate"/> key vertex resolves to the closest point on the zeroed
+    /// surface rather than the nearest vertex (see <see cref="ResolveCoordinateAnchor"/>). Null = nearest vertex.</param>
+    public static bool TryEvaluate(MeasurementDefinition def, IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName, VertexLookup lookup, ShapePositionsLookup? shapeLookup, ShapeBoneInfoLookup? boneLookup, IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions, ShapePositionsLookup? zeroedShapeLookup, Func<string, int[]?>? indicesLookup, out float value)
     {
         value = 0f;
         if (def == null || def.VertexRefNames == null || lookup == null) return false;
@@ -1069,8 +1076,8 @@ public static class MeasurementMath
         int needed = Math.Max(VertexRefCount(def.Kind), 2);
         if (def.VertexRefNames.Count < needed) return false;
 
-        if (!TryResolve(def.VertexRefNames[0], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out var a)) return false;
-        if (!TryResolve(def.VertexRefNames[1], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out var b)) return false;
+        if (!TryResolve(def.VertexRefNames[0], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out var a)) return false;
+        if (!TryResolve(def.VertexRefNames[1], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out var b)) return false;
 
         switch (def.Kind)
         {
@@ -1116,8 +1123,8 @@ public static class MeasurementMath
                 return true;
 
             case MeasurementKind.RatioDistance:
-                if (!TryResolve(def.VertexRefNames[2], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out var c)) return false;
-                if (!TryResolve(def.VertexRefNames[3], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out var d)) return false;
+                if (!TryResolve(def.VertexRefNames[2], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out var c)) return false;
+                if (!TryResolve(def.VertexRefNames[3], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out var d)) return false;
                 float num = AxisOrLength(a - b, def.NumeratorAxis);
                 float denom = AxisOrLength(c - d, def.DenominatorAxis);
                 if (denom < 1e-6f) return false;
@@ -1126,8 +1133,8 @@ public static class MeasurementMath
 
             case MeasurementKind.Angle:
                 {
-                    if (!TryResolve(def.VertexRefNames[2], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out var c2)) return false;
-                    if (!TryResolve(def.VertexRefNames[3], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out var d2)) return false;
+                    if (!TryResolve(def.VertexRefNames[2], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out var c2)) return false;
+                    if (!TryResolve(def.VertexRefNames[3], keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out var d2)) return false;
                     var angle = AngleBetween(b - a, d2 - c2, def.AngleViewAxis);
                     if (!angle.HasValue) return false;
                     value = angle.Value;
@@ -1292,9 +1299,128 @@ public static class MeasurementMath
     /// against the supplied geometry. Used to draw a measurement's lines on a mesh other than the
     /// live preview (Show Spread's offscreen thumbnails), where a cached vertex index would be wrong.</summary>
     public static bool TryResolveKeyVertex(string vertexRefName, IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName, VertexLookup lookup, ShapePositionsLookup? shapeLookup, ShapeBoneInfoLookup? boneLookup, IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions, ShapePositionsLookup? zeroedShapeLookup, out OpenTK.Mathematics.Vector3 pos)
-        => TryResolve(vertexRefName, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, out pos);
+        => TryResolve(vertexRefName, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, null, out pos);
 
-    private static bool TryResolve(string vertexRefName, IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName, VertexLookup lookup, ShapePositionsLookup? shapeLookup, ShapeBoneInfoLookup? boneLookup, IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions, ShapePositionsLookup? zeroedShapeLookup, out OpenTK.Mathematics.Vector3 pos)
+    /// <summary>As the overload above, with a triangle-index lookup so a Coordinate key vertex resolves to its
+    /// zeroed-surface point (<see cref="ResolveCoordinateAnchor"/>) instead of the nearest vertex.</summary>
+    public static bool TryResolveKeyVertex(string vertexRefName, IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName, VertexLookup lookup, ShapePositionsLookup? shapeLookup, ShapeBoneInfoLookup? boneLookup, IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions, ShapePositionsLookup? zeroedShapeLookup, Func<string, int[]?>? indicesLookup, out OpenTK.Mathematics.Vector3 pos)
+        => TryResolve(vertexRefName, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions, zeroedShapeLookup, indicesLookup, out pos);
+
+    /// <summary>
+    /// Where a <see cref="KeyVertexStrategy.Coordinate"/> key vertex sits on the zeroed mesh: a triangle
+    /// (<see cref="A"/>, <see cref="B"/>, <see cref="C"/>) and barycentric weights, so its deformed position is
+    /// the same blend of the three deformed vertices. A stored position that coincides with a vertex (every
+    /// in-app pick does) is that vertex at weight 1 -- exactly the old nearest-vertex result. One that doesn't
+    /// (a profile carried over from another body type's mesh) keeps its exact surface location instead of
+    /// snapping up to half an edge away, which short-segment measurements cannot absorb.
+    /// </summary>
+    public readonly record struct CoordinateAnchor(int A, int B, int C, float Wa, float Wb, float Wc)
+    {
+        /// <summary>The vertex carrying the most weight: the index cached for marker display.</summary>
+        public int Dominant => Wa >= Wb && Wa >= Wc ? A : (Wb >= Wc ? B : C);
+
+        public static CoordinateAnchor AtVertex(int v) => new(v, v, v, 1f, 0f, 0f);
+    }
+
+    // Anchors depend only on the zeroed positions + triangles + stored coordinate. The headless Match Presets
+    // scan reuses one zeroed snapshot and index buffer for every row (and evaluates rows in parallel), so the
+    // projection is cached per array instance; arrays are treated as immutable, as every caller already does.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OpenTK.Mathematics.Vector3[],
+        System.Runtime.CompilerServices.ConditionalWeakTable<int[], Dictionary<OpenTK.Mathematics.Vector3, CoordinateAnchor>>> _anchorCache = new();
+
+    /// <summary>
+    /// Resolves a stored zeroed-space position against the current zeroed mesh. A vertex within
+    /// <see cref="RegionVolumeEvaluator.DefaultVertexEditMatchEps"/> wins outright (with the usual index hint,
+    /// so seam duplicates resolve as before); otherwise the closest point on the surface given by
+    /// <paramref name="indices"/>. Without indices, the global nearest vertex (the pre-surface behavior).
+    /// </summary>
+    public static CoordinateAnchor ResolveCoordinateAnchor(OpenTK.Mathematics.Vector3[] zeroed, int[]? indices, OpenTK.Mathematics.Vector3 stored, int indexHint = -1)
+    {
+        int nearest = RegionVolumeEvaluator.MatchNearestVertex(zeroed, stored, indexHint);
+        if (nearest < 0) return CoordinateAnchor.AtVertex(-1);
+        float eps = RegionVolumeEvaluator.DefaultVertexEditMatchEps;
+        if (indices == null || indices.Length < 3 || (zeroed[nearest] - stored).LengthSquared <= eps * eps)
+            return CoordinateAnchor.AtVertex(nearest);
+
+        var byIndices = _anchorCache.GetValue(zeroed, _ => new());
+        var cache = byIndices.GetValue(indices, _ => new());
+        lock (cache)
+        {
+            if (cache.TryGetValue(stored, out var hit)) return hit;
+        }
+        var anchor = ProjectOntoSurface(zeroed, indices, stored, (zeroed[nearest] - stored).Length) ?? CoordinateAnchor.AtVertex(nearest);
+        lock (cache)
+        {
+            cache[stored] = anchor;
+        }
+        return anchor;
+    }
+
+    /// <summary>Closest point on the triangle mesh to <paramref name="p"/>. A triangle is tested exactly only if
+    /// its bounding sphere can beat <paramref name="nearestVertexDist"/> (the closest surface point is never
+    /// farther than the nearest vertex). Null when no valid triangle is found.</summary>
+    private static CoordinateAnchor? ProjectOntoSurface(OpenTK.Mathematics.Vector3[] P, int[] T, OpenTK.Mathematics.Vector3 p, float nearestVertexDist)
+    {
+        double best = double.MaxValue;
+        CoordinateAnchor? result = null;
+        for (int t = 0; t + 2 < T.Length; t += 3)
+        {
+            int ia = T[t], ib = T[t + 1], ic = T[t + 2];
+            if ((uint)ia >= (uint)P.Length || (uint)ib >= (uint)P.Length || (uint)ic >= (uint)P.Length) continue;
+            var a = P[ia]; var b = P[ib]; var c = P[ic];
+            var centroid = (a + b + c) / 3f;
+            float radius = MathF.Sqrt(MathF.Max((a - centroid).LengthSquared, MathF.Max((b - centroid).LengthSquared, (c - centroid).LengthSquared)));
+            if ((p - centroid).Length - radius > nearestVertexDist) continue;
+            var (q, wa, wb, wc) = ClosestPointOnTriangle(p, a, b, c);
+            double d = (p - q).LengthSquared;
+            if (d < best)
+            {
+                best = d;
+                result = new CoordinateAnchor(ia, ib, ic, wa, wb, wc);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Closest point on triangle (a, b, c) to p, with its barycentric weights (Ericson, Real-Time
+    /// Collision Detection 5.1.5). Degenerate triangles fall to the nearest vertex/edge region.</summary>
+    public static (OpenTK.Mathematics.Vector3 Point, float Wa, float Wb, float Wc) ClosestPointOnTriangle(
+        OpenTK.Mathematics.Vector3 p, OpenTK.Mathematics.Vector3 a, OpenTK.Mathematics.Vector3 b, OpenTK.Mathematics.Vector3 c)
+    {
+        var ab = b - a; var ac = c - a; var ap = p - a;
+        float d1 = OpenTK.Mathematics.Vector3.Dot(ab, ap), d2 = OpenTK.Mathematics.Vector3.Dot(ac, ap);
+        if (d1 <= 0f && d2 <= 0f) return (a, 1f, 0f, 0f);
+        var bp = p - b;
+        float d3 = OpenTK.Mathematics.Vector3.Dot(ab, bp), d4 = OpenTK.Mathematics.Vector3.Dot(ac, bp);
+        if (d3 >= 0f && d4 <= d3) return (b, 0f, 1f, 0f);
+        float vc = d1 * d4 - d3 * d2;
+        if (vc <= 0f && d1 >= 0f && d3 <= 0f)
+        {
+            float v = d1 / (d1 - d3);
+            return (a + v * ab, 1f - v, v, 0f);
+        }
+        var cp = p - c;
+        float d5 = OpenTK.Mathematics.Vector3.Dot(ab, cp), d6 = OpenTK.Mathematics.Vector3.Dot(ac, cp);
+        if (d6 >= 0f && d5 <= d6) return (c, 0f, 0f, 1f);
+        float vb = d5 * d2 - d1 * d6;
+        if (vb <= 0f && d2 >= 0f && d6 <= 0f)
+        {
+            float w = d2 / (d2 - d6);
+            return (a + w * ac, 1f - w, 0f, w);
+        }
+        float va = d3 * d6 - d5 * d4;
+        if (va <= 0f && (d4 - d3) >= 0f && (d5 - d6) >= 0f)
+        {
+            float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+            return (b + w * (c - b), 0f, 1f - w, w);
+        }
+        float denom = va + vb + vc;
+        if (MathF.Abs(denom) < 1e-20f) return (a, 1f, 0f, 0f);
+        float vv = vb / denom, ww = vc / denom;
+        return (a + ab * vv + ac * ww, 1f - vv - ww, vv, ww);
+    }
+
+    private static bool TryResolve(string vertexRefName, IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName, VertexLookup lookup, ShapePositionsLookup? shapeLookup, ShapeBoneInfoLookup? boneLookup, IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions, ShapePositionsLookup? zeroedShapeLookup, Func<string, int[]?>? indicesLookup, out OpenTK.Mathematics.Vector3 pos)
     {
         pos = default;
         if (string.IsNullOrEmpty(vertexRefName)) return false;
@@ -1350,16 +1476,29 @@ public static class MeasurementMath
 
         if (kv.Strategy == KeyVertexStrategy.Coordinate)
         {
-            // Match the stored zeroed-space position to the nearest current zeroed vertex (renumber-/
-            // variant-stable, like a region vertex edit), cache the resolved index, then fall through to
-            // read its DEFORMED position below. Without a zeroed lookup (older overloads / unit tests) the
+            // Resolve the stored zeroed-space position against the current zeroed mesh (renumber-/variant-
+            // stable, like a region vertex edit): a coinciding vertex, else -- with triangles available -- the
+            // closest surface point, read on the DEFORMED mesh as the same barycentric blend. Without
+            // triangles it is the nearest vertex; without a zeroed lookup (older overloads / unit tests) the
             // cached VertexIndex is kept and the row degrades to Explicit behavior.
             var zeroed = zeroedShapeLookup?.Invoke(kv.ShapeName);
             if (zeroed != null && zeroed.Length > 0)
             {
-                int matched = RegionVolumeEvaluator.MatchNearestVertex(
-                    zeroed, new OpenTK.Mathematics.Vector3(kv.CoordX, kv.CoordY, kv.CoordZ), kv.VertexIndex);
-                if (matched >= 0) kv.VertexIndex = matched; // cache for marker display / downstream lookups
+                var anchor = ResolveCoordinateAnchor(zeroed, indicesLookup?.Invoke(kv.ShapeName),
+                    new OpenTK.Mathematics.Vector3(kv.CoordX, kv.CoordY, kv.CoordZ), kv.VertexIndex);
+                if (anchor.A >= 0)
+                {
+                    kv.VertexIndex = anchor.Dominant; // cache for marker display / downstream lookups
+                    if (anchor.Wa < 1f)
+                    {
+                        var pa = lookup(kv.ShapeName, anchor.A);
+                        var pb = lookup(kv.ShapeName, anchor.B);
+                        var pc = lookup(kv.ShapeName, anchor.C);
+                        if (pa == null || pb == null || pc == null) return false;
+                        pos = anchor.Wa * pa.Value + anchor.Wb * pb.Value + anchor.Wc * pc.Value;
+                        return true;
+                    }
+                }
             }
         }
 
