@@ -214,7 +214,8 @@
         </Border>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                      PreviewMouseWheel="OnCellsPreviewMouseWheel">
+                      PreviewMouseWheel="OnCellsPreviewMouseWheel"
+                      local:PresetCopyMenu.IsEnabled="True">
             <!-- Drag-and-drop reordering is live only in the Free sort mode. -->
             <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource PanelCellTemplate}"
                           dd:DragDrop.IsDragSource="{Binding IsFreeOrder}"

@@ -64,7 +64,8 @@
                       AutoGenerateColumns="False" IsReadOnly="True"
                       CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
                       HeadersVisibility="Column" SelectionMode="Single"
-                      local:DocTooltip.Key="AutoAnnotationSliders.PresetList">
+                      local:DocTooltip.Key="AutoAnnotationSliders.PresetList"
+                      local:PresetCopyMenu.IsEnabled="True">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Preset" Binding="{Binding Label}" Width="*"/>
                     <DataGridTextColumn Header="Low" Binding="{Binding Low}" Width="Auto"/>

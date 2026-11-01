@@ -91,6 +91,7 @@
              summary) live in XAML; per-measurement columns are appended in code-behind from
              VisibleColumns and bind via indexer path into MeasurementValues. -->
         <DataGrid x:Name="AnnotationDataGrid"
+                  local:PresetCopyMenu.IsEnabled="True"
                   ItemsSource="{Binding Rows}"
                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                   AutoGenerateColumns="False"

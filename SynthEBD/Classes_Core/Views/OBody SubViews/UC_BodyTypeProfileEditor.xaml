@@ -1450,7 +1450,8 @@
                                                  SelectedItem="{Binding SelectedNodeMatchRow}"
                                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                                  HorizontalContentAlignment="Stretch"
-                                                 local:DocTooltip.Key="BodyTypeProfiles.RuleNodeMatchList">
+                                                 local:DocTooltip.Key="BodyTypeProfiles.RuleNodeMatchList"
+                                                 local:PresetCopyMenu.IsEnabled="True">
                                             <ListBox.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type local:VM_RuleNodeMatchRow}">
                                                     <StackPanel Margin="2">
@@ -1755,7 +1756,8 @@
                                              SelectedItem="{Binding DataContext.SelectedMatchRow, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                                              HorizontalContentAlignment="Stretch"
-                                             local:DocTooltip.Key="BodyTypeProfiles.MatchResultsList">
+                                             local:DocTooltip.Key="BodyTypeProfiles.MatchResultsList"
+                                             local:PresetCopyMenu.IsEnabled="True">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate DataType="{x:Type local:VM_PresetScanRow}">
                                                 <!-- The row itself is just the slice identity; every assigned
