@@ -83,6 +83,22 @@ public class AnnotationPanelTests
         AnnotationPanelLayout.PickEvenlySpaced(new PanelSample[0], 5).Should().BeEmpty();
     }
 
+    // ---------- multi-value label (Show Sample) ----------
+
+    [Fact]
+    public void OtherValues_OnlyTheCurrentValue_IsEmpty()
+    {
+        AnnotationPanelLayout.FormatOtherValues(new[] { "Pear" }, "Pear").Should().BeEmpty();
+        AnnotationPanelLayout.FormatOtherValues(new string[0], "Pear").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void OtherValues_ExcludesCurrent_SortedAndDistinct()
+    {
+        AnnotationPanelLayout.FormatOtherValues(new[] { "Rectangle", "Pear", "Hourglass", "Rectangle", "" }, "Pear")
+            .Should().Be("Also: Hourglass + Rectangle");
+    }
+
     // ---------- random sample (Show Sample) ----------
 
     [Fact]

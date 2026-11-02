@@ -47,6 +47,11 @@ public static partial class UiDocs
             technical: "AnnotationPanelLayout.FormatOrder: a '#' header (Category = Value, profile, gender, sample size, sort mode, time), then 'label | weight' per drawn slice in display order - the annotation queue's plain-text worklist format, so it can be pasted as a List queue.",
             motivation: "A sample worth a closer look can be turned straight into an annotation worklist.");
 
+        Add("DescriptorSample.OtherValues",
+            layperson: "This preset also has these other values in the same Category, on top of the one you're viewing.",
+            technical: "The slice's other values in the Category, from the same source as the window's membership: its derived descriptors (ScanResults) normally, or its rule-only derivation (DeriveRuleOnlyDescriptors) with Ignore Manual Annotations on. Shown only when there is at least one.",
+            motivation: "A preset that qualifies for several values may look out of place in any one of them; this tells you an overlap is why, and points at rules that may be too loose.");
+
         Add("DescriptorSample.Cell",
             layperson: "One preset at the weight it was picked at. Click the images to load it into the editor's viewer. Hold Ctrl and turn the mouse wheel to make every preset bigger or smaller.",
             technical: "Same cell as the annotation Panel without the value toggles: front (or back) and side offscreen renders with one fixed whole-body camera, so sizes are comparable across cells. Ctrl + wheel scales every cell by 10% per notch (0.5x to 3x). In Free mode a single click starts a drag, so loading takes a double-click.",

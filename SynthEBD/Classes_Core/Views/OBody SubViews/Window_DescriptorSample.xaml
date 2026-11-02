@@ -72,8 +72,13 @@
                         </DockPanel>
                         <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource SecondaryForeground}"
                                    TextTrimming="CharacterEllipsis" FontSize="11" ToolTip="{Binding Caption}"/>
+                        <TextBlock Text="{Binding OtherValues}" Foreground="{DynamicResource ActionAccentForeground}"
+                                   FontWeight="SemiBold" TextWrapping="Wrap" FontSize="11"
+                                   Visibility="{Binding HasOtherValues, Converter={StaticResource BoolToVis}}"
+                                   local:DocTooltip.Key="DescriptorSample.OtherValues"/>
                     </StackPanel>
-                    <UniformGrid Columns="2" Cursor="Hand" Background="Transparent"
+                    <!-- Top-aligned: a cell's extra label line must not shift its images out of line with its row. -->
+                    <UniformGrid Columns="2" Cursor="Hand" Background="Transparent" VerticalAlignment="Top"
                                  Height="{Binding DataContext.CellImageHeight, RelativeSource={RelativeSource AncestorType=Window}}"
                                  local:DocTooltip.Key="DescriptorSample.Cell">
                         <UniformGrid.InputBindings>

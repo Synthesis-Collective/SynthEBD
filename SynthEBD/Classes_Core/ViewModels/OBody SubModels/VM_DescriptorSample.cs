@@ -47,12 +47,12 @@ public class VM_DescriptorSample : VM, IDropTarget
     private List<SampleSlice> _drawn = new();
     private List<Entry> _ordered = new();
 
-    /// <summary>One gender-matching cache slice, copied at open. <see cref="InScanResults"/> is the
-    /// Rules-tab membership (rules, with annotations seeding as at scan time).</summary>
+    /// <summary>One gender-matching cache slice, copied at open. <see cref="ScanValues"/> are its
+    /// Rules-tab values in the Category (rules, with annotations seeding as at scan time).</summary>
     private sealed record SampleSlice(
         string PresetLabel, Gender Gender, int Weight,
         IReadOnlyDictionary<string, float?> Measurements,
-        bool InScanResults)
+        HashSet<string> ScanValues)
     {
         public (string PresetLabel, Gender Gender, int Weight) Key => (PresetLabel, Gender, Weight);
     }
@@ -83,12 +83,15 @@ public class VM_DescriptorSample : VM, IDropTarget
         foreach (var kv in profile.ListedMeasurementCache())
         {
             if (kv.Key.Gender != gender || kv.Value?.Measurements == null) continue;
-            bool inScan = profile.ScanResults.TryGetValue(kv.Key, out var sigs) && sigs != null
-                && sigs.Any(d => d != null
-                    && string.Equals(d.Category, category, StringComparison.Ordinal)
-                    && string.Equals(d.Value, value, StringComparison.Ordinal));
+            var scanValues = new HashSet<string>(StringComparer.Ordinal);
+            if (profile.ScanResults.TryGetValue(kv.Key, out var sigs) && sigs != null)
+            {
+                scanValues.UnionWith(sigs
+                    .Where(d => d != null && string.Equals(d.Category, category, StringComparison.Ordinal) && !string.IsNullOrEmpty(d.Value))
+                    .Select(d => d.Value));
+            }
             _allSlices.Add(new SampleSlice(kv.Key.PresetLabel, kv.Key.Gender, kv.Key.Weight,
-                new Dictionary<string, float?>(kv.Value.Measurements, StringComparer.Ordinal), inScan));
+                new Dictionary<string, float?>(kv.Value.Measurements, StringComparer.Ordinal), scanValues));
         }
 
         // ---- metrics: as in the annotation Panel ----
@@ -286,7 +289,7 @@ public class VM_DescriptorSample : VM, IDropTarget
     {
         _pool = IgnoreManualAnnotations
             ? _allSlices.Where(s => RuleOnlyValues(s.Key).Contains(Value)).ToList()
-            : _allSlices.Where(s => s.InScanResults).ToList();
+            : _allSlices.Where(s => s.ScanValues.Contains(Value)).ToList();
         Redraw();
     }
 
@@ -394,7 +397,10 @@ public class VM_DescriptorSample : VM, IDropTarget
         Cells.Clear();
         foreach (var entry in _ordered.Skip(start).Take(count))
         {
-            Cells.Add(new VM_DescriptorSampleCell(entry.Slice.PresetLabel, entry.Slice.Gender, entry.Slice.Weight, entry.Value, this));
+            // Same source as the pool's membership, so the label can't contradict the current mode.
+            var values = IgnoreManualAnnotations ? RuleOnlyValues(entry.Slice.Key) : entry.Slice.ScanValues;
+            Cells.Add(new VM_DescriptorSampleCell(entry.Slice.PresetLabel, entry.Slice.Gender, entry.Slice.Weight, entry.Value,
+                AnnotationPanelLayout.FormatOtherValues(values, Value), this));
         }
         RefreshCaptions();
         ApplyImagesAndPump();
@@ -499,12 +505,13 @@ public class VM_DescriptorSample : VM, IDropTarget
 /// <summary>One drawn slice in the Show Sample window: images, caption, and the HD / 3D / load actions.</summary>
 public class VM_DescriptorSampleCell : VM
 {
-    internal VM_DescriptorSampleCell(string presetLabel, Gender gender, int weight, double? value, VM_DescriptorSample parent)
+    internal VM_DescriptorSampleCell(string presetLabel, Gender gender, int weight, double? value, string otherValues, VM_DescriptorSample parent)
     {
         PresetLabel = presetLabel;
         Gender = gender;
         Weight = weight;
         Value = value;
+        OtherValues = otherValues;
         // A single click would fire at the start of every drag in Free mode, so there it takes a double-click.
         LoadInViewerCommand = new RelayCommand(_ => !parent.IsFreeOrder, _ => parent.LoadInEditorViewer(this));
         LoadInViewerFreeCommand = new RelayCommand(_ => parent.IsFreeOrder, _ => parent.LoadInEditorViewer(this));
@@ -517,6 +524,10 @@ public class VM_DescriptorSampleCell : VM
     public int Weight { get; }
     internal double? Value { get; }
     public string Caption { get; set; } = "";
+
+    /// <summary>"Also: A + B" when the slice carries other values of the Category; empty otherwise.</summary>
+    public string OtherValues { get; }
+    public bool HasOtherValues => OtherValues.Length > 0;
 
     public BitmapSource? PrimaryImage { get; private set; }
     public BitmapSource? SideImage { get; private set; }

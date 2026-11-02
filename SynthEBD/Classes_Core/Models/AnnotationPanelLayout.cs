@@ -129,6 +129,19 @@ public static class AnnotationPanelLayout
         return sb.ToString();
     }
 
+    /// <summary>Show Sample's multi-value label: "Also: A + B" for the values a slice carries in the
+    /// Category besides <paramref name="currentValue"/> (ordinal order, no duplicates), or empty when
+    /// it carries no others.</summary>
+    public static string FormatOtherValues(IEnumerable<string> values, string currentValue)
+    {
+        var others = values
+            .Where(v => !string.IsNullOrEmpty(v) && !string.Equals(v, currentValue, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(v => v, StringComparer.Ordinal)
+            .ToList();
+        return others.Count == 0 ? "" : "Also: " + string.Join(" + ", others);
+    }
+
     /// <summary>The (start, count) item range of <paramref name="pageIndex"/> (0-based, clamped into
     /// range) for <paramref name="total"/> items.</summary>
     public static (int Start, int Count) PageRange(int total, int pageIndex, int pageSize = DefaultPageSize)
