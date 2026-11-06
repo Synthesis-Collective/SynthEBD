@@ -30,7 +30,7 @@ public enum AnnotationPanelSource
 ///
 /// <para><b>Blind by default.</b> Captions show only the weight (and the alias count): printing the
 /// metric value or today's rule label anchors judgement, and the sort already conveys order. Show
-/// values adds both, for review after judging.</para>
+/// values adds the value and Show verdicts the rule label, for review after judging.</para>
 ///
 /// <para><b>Snapshot.</b> The slice list is read on open and whenever Source, N or the metric
 /// changes. A queue rebuild, or a change of the queue's target Category, marks the Panel stale: its
@@ -160,7 +160,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
                 ApplyImagesAndPump();
             })
             .DisposeWith(this);
-        this.WhenAnyValue(x => x.ShowValues)
+        this.WhenAnyValue(x => x.ShowValues, x => x.ShowVerdicts)
             .Skip(1)
             .Subscribe(_ => RefreshCaptions())
             .DisposeWith(this);
@@ -211,9 +211,13 @@ public class VM_AnnotationPanel : VM, IDropTarget
     /// <summary>When on, each image also draws the metric's measurement lines.</summary>
     public bool ShowMeasurements { get; set; }
 
-    /// <summary>Adds each slice's metric value and current rule label to its caption. Off by default
-    /// and not persisted: numbers and labels anchor judgement.</summary>
+    /// <summary>Adds each slice's value on the sorted measurement to its caption. Off by default and
+    /// not persisted: numbers anchor judgement.</summary>
     public bool ShowValues { get; set; }
+
+    /// <summary>Adds the label the rules alone give each slice to its caption. Off by default and not
+    /// persisted: labels anchor judgement.</summary>
+    public bool ShowVerdicts { get; set; }
 
     public AnnotationPanelSource Source { get; set; } = AnnotationPanelSource.QueueSlices;
     public IReadOnlyList<AnnotationPanelSource> SourceOptions { get; } = Enum.GetValues<AnnotationPanelSource>();
@@ -456,19 +460,19 @@ public class VM_AnnotationPanel : VM, IDropTarget
             if (ShowValues)
             {
                 parts.Add(cell.Value.HasValue ? cell.Value.Value.ToString(format) : "no value");
-                parts.Add("rules: " + RuleLabel(cell.Slice));
             }
             else if (!cell.Value.HasValue && !string.IsNullOrEmpty(_valueMetric))
             {
                 parts.Add($"no {_valueMetric} value");
             }
+            if (ShowVerdicts) parts.Add("rules: " + RuleLabel(cell.Slice));
             if (cell.Slice.Members.Count > 1) parts.Add($"+{cell.Slice.Members.Count - 1} alias");
             cell.Caption = string.Join(" · ", parts);
         }
     }
 
     /// <summary>What the rules alone assign the slice in this Category (annotations re-derived out),
-    /// computed on first use: Show values is the only reader.</summary>
+    /// computed on first use: Show verdicts is the only reader.</summary>
     private string RuleLabel(VM_AnnotationQueueSlice slice)
     {
         var key = (slice.Row.PresetLabel, slice.Row.Weight);

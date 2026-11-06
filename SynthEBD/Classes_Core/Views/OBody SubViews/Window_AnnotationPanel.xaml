@@ -111,9 +111,9 @@
                                        ToolTip="{Binding AliasTooltip}"/>
                         </DockPanel>
                         <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource SecondaryForeground}"
-                                   TextTrimming="CharacterEllipsis" FontSize="11"/>
+                                   TextWrapping="Wrap" FontSize="11"/>
                     </StackPanel>
-                    <UniformGrid Columns="2" Cursor="Hand" Background="Transparent"
+                    <UniformGrid Columns="2" Cursor="Hand" Background="Transparent" VerticalAlignment="Top"
                                  Height="{Binding DataContext.CellImageHeight, RelativeSource={RelativeSource AncestorType=Window}}"
                                  local:DocTooltip.Key="AnnotationPanel.Cell">
                         <UniformGrid.InputBindings>
@@ -168,6 +168,10 @@
                       VerticalAlignment="Center" Margin="0,0,14,0"
                       Visibility="{Binding Source={x:Static local:UiModeController.Instance}, Path=DisplayMode, Converter={StaticResource UiModeVisibility}, ConverterParameter=Customize}"
                       local:DocTooltip.Key="AnnotationPanel.ShowValues"/>
+            <CheckBox Content="Show verdicts" IsChecked="{Binding ShowVerdicts}"
+                      VerticalAlignment="Center" Margin="0,0,14,0"
+                      Visibility="{Binding Source={x:Static local:UiModeController.Instance}, Path=DisplayMode, Converter={StaticResource UiModeVisibility}, ConverterParameter=Customize}"
+                      local:DocTooltip.Key="AnnotationPanel.ShowVerdicts"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,14,0"
                         Visibility="{Binding Source={x:Static local:UiModeController.Instance}, Path=DisplayMode, Converter={StaticResource UiModeVisibility}, ConverterParameter=Customize}">
                 <TextBlock Text="Source:" VerticalAlignment="Center" Margin="0,0,6,0"/>

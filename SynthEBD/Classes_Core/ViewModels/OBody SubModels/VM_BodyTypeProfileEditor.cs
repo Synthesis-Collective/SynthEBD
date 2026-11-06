@@ -8666,6 +8666,9 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
             if (string.IsNullOrEmpty(r.DescriptorCategory)) continue;
             if (string.IsNullOrEmpty(r.DescriptorValue)) continue;
             var m = r.DumpToModel();
+            // Gender gate as in FilterEligibleRules: a rule for the other gender must not fire on
+            // the previewed preset (a Male-only Build:Powerful has none of the Female rule's guards).
+            if (!BodySlideMeasurementEvaluator.RuleGenderMatches(m.Gender, _parent?.PreviewGender)) continue;
             eligibleModels.Add(m);
             ruleVMByModel[m] = r;
         }
@@ -8710,7 +8713,7 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
         }
         else if (PreviewMatches.Count == 0)
         {
-            PreviewStatus = $"0 matches out of {Rules.Count} rule{(Rules.Count == 1 ? "" : "s")}.";
+            PreviewStatus = $"0 matches out of {eligibleModels.Count} rule{(eligibleModels.Count == 1 ? "" : "s")}.";
         }
         else
         {
@@ -8719,7 +8722,7 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
                 : promoted > 0
                     ? $"{promoted} promoted"
                     : $"{drafts} draft";
-            PreviewStatus = $"{PreviewMatches.Count} match{(PreviewMatches.Count == 1 ? "" : "es")} ({summary}) of {Rules.Count} rule{(Rules.Count == 1 ? "" : "s")}.";
+            PreviewStatus = $"{PreviewMatches.Count} match{(PreviewMatches.Count == 1 ? "" : "es")} ({summary}) of {eligibleModels.Count} rule{(eligibleModels.Count == 1 ? "" : "s")}.";
         }
 
         // Publish the firing-descriptor set + live state for the per-condition readouts, then

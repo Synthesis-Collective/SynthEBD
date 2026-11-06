@@ -27,9 +27,14 @@ public static partial class UiDocs
             motivation: "When a body looks out of order, the lines show whether the measurement landed where you expected on that body.");
 
         Add("AnnotationPanel.ShowValues",
-            layperson: "Adds each body's measured value and the label the rules currently give it to the caption. Off by default: judge first, then turn it on to review.",
-            technical: "Off: captions show the weight (W##), the alias count, and a no-value note for an unmeasured slice - no numbers and no rule label. On: W## · value · rules: <label>, where the label is the Category's values from the rules alone (VM_BodyTypeProfile.DeriveRuleOnlyDescriptors, annotations re-derived out), computed on first use. Values print at the fewest decimals (3+) that tell the shown values apart. Not persisted.",
-            motivation: "Printed numbers and today's labels anchor judgement; the sort already conveys order. Hidden while judging, they are still one click away for checking where the rules and your eye disagree.");
+            layperson: "Adds each body's value on the sorting measurement to the caption. Off by default: judge first, then turn it on to review.",
+            technical: "Off: captions show the weight (W##), the alias count, and a no-value note for an unmeasured slice. On: W## · value, for the measurement selected in Metric (in Free mode, the last one selected before it). Values print at the fewest decimals (3+) that tell the shown values apart. Not persisted.",
+            motivation: "Printed numbers anchor judgement; the sort already conveys order. Hidden while judging, they are still one click away for checking how a body sits against a threshold.");
+
+        Add("AnnotationPanel.ShowVerdicts",
+            layperson: "Adds the label the rules currently give each body to the caption, wrapping onto more lines when it is long. Off by default: judge first, then turn it on to review.",
+            technical: "On: adds 'rules: <label>', the Category's values from the rules alone (VM_BodyTypeProfile.DeriveRuleOnlyDescriptors, annotations re-derived out), computed on first use. Independent of Show values. Not persisted.",
+            motivation: "Today's labels anchor judgement. Hidden while judging, they are still one click away for checking where the rules and your eye disagree.");
 
         Add("AnnotationPanel.Source",
             layperson: "Which bodies to show: the queue's own bodies (re-sorted), or N bodies spread evenly from the smallest to the largest across everything the queue could serve. Not available for a worklist queue.",
