@@ -58,10 +58,31 @@
              clicking the images loads the slice in the editor's live viewer) with a row of value
              toggles underneath. Toggles save immediately and reflect what is stored. -->
         <DataTemplate x:Key="PanelCellTemplate" DataType="{x:Type local:VM_AnnotationPanelCell}">
-            <Border Margin="3" Padding="3"
+            <Border Margin="3"
                     Width="{Binding DataContext.CellWidth, RelativeSource={RelativeSource AncestorType=Window}}"
                     Background="{DynamicResource SecondaryBackground}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3">
+                    CornerRadius="3">
+                <!-- The Find box's hit: a thicker gold border with a soft glow (padding shrinks by the
+                     extra border width so the content does not shift). -->
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                        <Setter Property="Padding" Value="3"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                <Setter Property="BorderBrush" Value="#FFFFCC40"/>
+                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="Padding" Value="2"/>
+                                <Setter Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect Color="#FFFFCC40" ShadowDepth="0" BlurRadius="12" Opacity="0.9"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <DockPanel>
                     <!-- Value selector -->
                     <ItemsControl DockPanel.Dock="Bottom" Margin="0,4,0,0" ItemsSource="{Binding Toggles}"
@@ -145,6 +166,18 @@
     <DockPanel Margin="6">
         <!-- Controls -->
         <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+            <StackPanel Orientation="Horizontal" Margin="0,0,14,0" local:DocTooltip.Key="AnnotationPanel.Find">
+                <TextBlock Text="Find:" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox Width="170" VerticalAlignment="Center"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding FindCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+                <Button Content="Go" Command="{Binding FindCommand}" Padding="6,2" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                <TextBlock Text="{Binding FindStatus}" VerticalAlignment="Center" Margin="6,0,0,0"
+                           Foreground="{DynamicResource SecondaryForeground}"/>
+            </StackPanel>
             <TextBlock Text="Metric:" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <ComboBox Width="300" VerticalAlignment="Center" Margin="0,0,14,0"
                       ItemsSource="{Binding Metrics}"
@@ -221,7 +254,7 @@
                       PreviewMouseWheel="OnCellsPreviewMouseWheel"
                       local:PresetCopyMenu.IsEnabled="True">
             <!-- Drag-and-drop reordering is live only in the Free sort mode. -->
-            <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource PanelCellTemplate}"
+            <ItemsControl x:Name="CellsList" ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource PanelCellTemplate}"
                           dd:DragDrop.IsDragSource="{Binding IsFreeOrder}"
                           dd:DragDrop.IsDropTarget="{Binding IsFreeOrder}"
                           dd:DragDrop.DropHandler="{Binding}">

@@ -116,6 +116,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
         NextPageCommand = new RelayCommand(canExecute: _ => PageIndex < PageCount - 1, execute: _ => GoToPage(PageIndex + 1));
         CopyOrderCommand = new RelayCommand(canExecute: _ => _ordered.Count > 0, execute: _ => CopyOrder());
         CopyVerdictsCommand = new RelayCommand(canExecute: _ => _ordered.Count > 0, execute: _ => CopyVerdicts());
+        FindCommand = new RelayCommand(canExecute: _ => true, execute: _ => FindPreset());
 
         Rebuild();
 
@@ -402,6 +403,104 @@ public class VM_AnnotationPanel : VM, IDropTarget
         }
     }
 
+    // ---------- find ----------
+
+    /// <summary>Find box text: a preset name, or name@weight ("Athletica@25").</summary>
+    public string SearchText { get; set; } = "";
+
+    /// <summary>Find result readout ("2 / 5", "No match"), empty until used.</summary>
+    public string FindStatus { get; private set; } = "";
+
+    /// <summary>Jumps to the next slice matching <see cref="SearchText"/> (every page), highlights it and
+    /// scrolls it into view.</summary>
+    public RelayCommand FindCommand { get; }
+
+    /// <summary>Raised after a find lands on a cell of the current page; the window scrolls to it.</summary>
+    internal event Action<VM_AnnotationPanelCell>? ScrollToCellRequested;
+
+    private VM_AnnotationQueueSlice? _highlightedSlice;
+    private string _lastSearch = "";
+    private int _lastMatchIndex = -1;
+
+    /// <summary>Exact name matches rank first, then name prefixes, then substrings; an alias member's
+    /// name counts for its slice. "@N" restricts to weight N. Pressing Find again with the same text
+    /// moves to the next match.</summary>
+    private void FindPreset()
+    {
+        string text = (SearchText ?? "").Trim();
+        if (text.Length == 0)
+        {
+            SetHighlight(null);
+            FindStatus = "";
+            _lastSearch = "";
+            return;
+        }
+
+        string name = text;
+        int? weight = null;
+        int at = text.LastIndexOf('@');
+        if (at >= 0 && int.TryParse(text[(at + 1)..].Trim(), out int w))
+        {
+            name = text[..at].Trim();
+            weight = w;
+        }
+
+        // CurrentCulture, not Ordinal: preset names follow the user's locale (Turkish-I).
+        int Rank(string? label)
+        {
+            if (string.IsNullOrEmpty(label)) return 3;
+            if (name.Length == 0 || string.Equals(label, name, StringComparison.CurrentCultureIgnoreCase)) return 0;
+            if (label.StartsWith(name, StringComparison.CurrentCultureIgnoreCase)) return 1;
+            return label.Contains(name, StringComparison.CurrentCultureIgnoreCase) ? 2 : 3;
+        }
+
+        var matches = _ordered
+            .Select((e, i) => (Index: i, Rank: e.Slice.Members.Append(e.Slice.Row).Min(m => Rank(m?.PresetLabel))))
+            .Where(x => x.Rank < 3 && (!weight.HasValue || _ordered[x.Index].Slice.Row.Weight == weight.Value))
+            .OrderBy(x => x.Rank).ThenBy(x => x.Index)
+            .Select(x => x.Index)
+            .ToList();
+        if (matches.Count == 0)
+        {
+            SetHighlight(null);
+            FindStatus = "No match";
+            _lastSearch = "";
+            return;
+        }
+
+        int pick = 0;
+        if (string.Equals(text, _lastSearch, StringComparison.CurrentCulture))
+        {
+            int previous = matches.IndexOf(_lastMatchIndex);
+            pick = previous < 0 ? 0 : (previous + 1) % matches.Count;
+        }
+        _lastSearch = text;
+        _lastMatchIndex = matches[pick];
+        FindStatus = matches.Count == 1 ? "" : $"{pick + 1} / {matches.Count}";
+
+        var slice = _ordered[_lastMatchIndex].Slice;
+        _highlightedSlice = slice;
+        int page = _lastMatchIndex / PageSize;
+        if (page != PageIndex || !Cells.Any(c => ReferenceEquals(c.Slice, slice)))
+        {
+            PageIndex = page;
+            BuildPage();
+        }
+        else
+        {
+            SetHighlight(slice);
+        }
+
+        var cell = Cells.FirstOrDefault(c => ReferenceEquals(c.Slice, slice));
+        if (cell != null) ScrollToCellRequested?.Invoke(cell);
+    }
+
+    private void SetHighlight(VM_AnnotationQueueSlice? slice)
+    {
+        _highlightedSlice = slice;
+        foreach (var cell in Cells) cell.IsHighlighted = slice != null && ReferenceEquals(cell.Slice, slice);
+    }
+
     // ---------- drag and drop (Free mode) ----------
 
     public void DragOver(IDropInfo dropInfo)
@@ -445,6 +544,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
         {
             var cell = new VM_AnnotationPanelCell(entry.Slice, entry.Value, _values, this);
             cell.RefreshSelection(StoredValues(entry.Slice));
+            cell.IsHighlighted = _highlightedSlice != null && ReferenceEquals(entry.Slice, _highlightedSlice);
             Cells.Add(cell);
         }
         RefreshCaptions();
@@ -646,6 +746,9 @@ public class VM_AnnotationPanelCell : VM
 
     /// <summary>False once the Panel is stale; disables the toggles.</summary>
     public bool CanEdit { get; set; }
+
+    /// <summary>True for the cell the Find box last landed on; draws a glow around its border.</summary>
+    public bool IsHighlighted { get; set; }
 
     public ObservableCollection<VM_AnnotationPanelToggle> Toggles { get; } = new();
 

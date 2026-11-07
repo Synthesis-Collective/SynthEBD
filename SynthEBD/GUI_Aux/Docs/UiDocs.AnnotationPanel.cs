@@ -56,6 +56,11 @@ public static partial class UiDocs
             technical: "Per page cells per page. The current page renders first, then the next page is rendered in the background, so paging forward usually finds its images ready. Images stay cached for the window's lifetime.",
             motivation: "Keeps each page small enough to compare at a glance while still covering a long queue.");
 
+        Add("AnnotationPanel.Find",
+            layperson: "Type a preset name, or a name and weight such as Athletica@25, and press Enter or Go. The panel turns to the page holding that body, scrolls to it and outlines it in gold. Press Enter again to move to the next match.",
+            technical: "Searches every slice in the panel's current order, not just the page shown, case-insensitively. A slice matches through its own preset name or any alias member's name. Exact names rank first, then names that start with the text, then names that contain it; '@N' keeps only weight N, and '@N' on its own finds every slice at weight N. Repeating the same text cycles through the matches (the counter shows 'k / n'). The highlight stays on that slice across paging until the next search, and clearing the box removes it.",
+            motivation: "Worklists and review notes name presets as name@weight. Finding one by eye in a long, re-sorted panel is slow and easy to get wrong.");
+
         Add("AnnotationPanel.CopyOrder",
             layperson: "Copies the bodies' current order - every page, left to right - to the clipboard, one preset per line. Arrange them by eye in Free mode, copy, and the list can be compared against the measurements, or pasted back into the queue as a worklist.",
             technical: "AnnotationPanelLayout.FormatOrder: a '#' header (Category, profile, gender, sort mode, time), then 'label | weight' per slice in display order, with '| aliases: ...' for an alias family. That is the queue's plain-text worklist format (AnnotationCaseList), so Paste in List mode reloads it. Covers all slices, not just the page shown.",
