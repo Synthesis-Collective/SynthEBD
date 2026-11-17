@@ -267,6 +267,16 @@ public static class BodySlideMeasurementEvaluator
                         result.FailedMeasurements[def.Name] = treason;
                     continue;
                 }
+                // MidlineProfile reads a centre-line strip region and (lower-belly bulge) the navel key vertex.
+                if (def.Kind == MeasurementKind.MidlineProfile)
+                {
+                    if (TryEvaluateMidlineProfile(def, keyVertsByName, lookup, shapeLookup, boneLookup, resolvedRegions,
+                            zeroedShapeLookup, mesh.Indices, out float mv, out var mreason))
+                        result.Measurements[def.Name] = mv;
+                    else
+                        result.FailedMeasurements[def.Name] = mreason;
+                    continue;
+                }
                 // RegionVolume and Girth read a baked region + the shape's deformed positions, not key
                 // vertices, so they take a separate path from MeasurementMath.TryEvaluate.
                 if (MeasurementMath.ReadsRegion(def.Kind))
@@ -908,6 +918,67 @@ public static class BodySlideMeasurementEvaluator
             if (!TorsoTraceEvaluator.TryComputeStemWindow(trace, positions, resolved.MemberVertexIndices, sternum, chestY, out var w)) return false;
             value = def.TraceMetric == TorsoTraceMetric.StemWindowLength ? w.Length : w.Flare;
         }
+        reason = MeasurementFailureReason.MalformedDefinition; // unused on success
+        return true;
+    }
+
+    /// <summary>
+    /// Evaluates a <see cref="MeasurementKind.MidlineProfile"/> measurement (<see cref="MidlineProfileEvaluator"/>).
+    /// The baked region for <see cref="MeasurementDefinition.RegionRefName"/> is the centre-line strip; it names the
+    /// shape whose deformed positions are read. <see cref="MidlineProfileMetric.LowerBellyBulge"/> and
+    /// <see cref="MidlineProfileMetric.BellyLead"/> also resolve key vertex A (<see cref="MeasurementDefinition.VertexRefNames"/>[0]):
+    /// the navel's height, or the reference point's depth (the other metrics read no key vertex). Failure reasons: MalformedDefinition (no region, or no ref A
+    /// where one is read), MissingRegion (region not baked), MissingKeyVertex (ref A doesn't resolve), RegionNotResolved
+    /// (no positions, or the contour can't be read).
+    /// </summary>
+    public static bool TryEvaluateMidlineProfile(
+        MeasurementDefinition def,
+        IReadOnlyDictionary<string, NamedKeyVertex> keyVertsByName,
+        MeasurementMath.VertexLookup lookup,
+        MeasurementMath.ShapePositionsLookup shapeLookup,
+        MeasurementMath.ShapeBoneInfoLookup? boneLookup,
+        IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions,
+        MeasurementMath.ShapePositionsLookup? zeroedShapeLookup,
+        Func<string, int[]?>? indicesLookup,
+        out float value,
+        out MeasurementFailureReason reason)
+    {
+        value = 0f;
+        reason = MeasurementFailureReason.MalformedDefinition;
+        var rname = def?.RegionRefName?.Trim() ?? "";
+        if (def == null || rname.Length == 0) return false;
+        if (resolvedRegions == null || !resolvedRegions.TryGetValue(rname, out var resolved) || resolved == null)
+        {
+            reason = MeasurementFailureReason.MissingRegion;
+            return false;
+        }
+        bool readsRef = MidlineProfileEvaluator.ReadsReferencePoint(def.ProfileMetric);
+        var refPoint = OpenTK.Mathematics.Vector3.Zero;
+        if (readsRef)
+        {
+            if (def.VertexRefNames == null || def.VertexRefNames.Count < 1) return false;
+            if (!MeasurementMath.TryResolveKeyVertex(def.VertexRefNames[0], keyVertsByName, lookup, shapeLookup, boneLookup,
+                    resolvedRegions, zeroedShapeLookup, indicesLookup, out refPoint))
+            {
+                reason = MeasurementFailureReason.MissingKeyVertex;
+                return false;
+            }
+        }
+
+        reason = MeasurementFailureReason.RegionNotResolved;
+        var positions = shapeLookup?.Invoke(resolved.ShapeName);
+        if (positions == null || positions.Length == 0) return false;
+        var contour = MidlineProfileEvaluator.BuildContour(resolved, positions);
+        if (contour == null) return false;
+        bool ok = def.ProfileMetric switch
+        {
+            MidlineProfileMetric.LowerBellyBulge => MidlineProfileEvaluator.TryComputeLowerBellyBulge(contour, refPoint.Y, out value),
+            MidlineProfileMetric.BellyLead => MidlineProfileEvaluator.TryComputeBellyLead(contour, refPoint.Z, out value),
+            MidlineProfileMetric.BellySagitta => MidlineProfileEvaluator.TryComputeBellySagitta(contour, out value),
+            MidlineProfileMetric.BellyCrease => MidlineProfileEvaluator.TryComputeBellyCrease(contour, out value),
+            _ =>MidlineProfileEvaluator.TryComputeBellyDepth(contour, positions, out value),
+        };
+        if (!ok) return false;
         reason = MeasurementFailureReason.MalformedDefinition; // unused on success
         return true;
     }

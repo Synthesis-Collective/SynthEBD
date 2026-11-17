@@ -544,6 +544,36 @@ public enum MeasurementKind
     /// be in front of), then the widest-chest point (its height is the stem window top when the bust covers nothing).
     /// Needs the mesh's triangles.</summary>
     TorsoTrace = 9,
+    /// <summary>A reading of the front contour along the body's centre line, seen from the side
+    /// (<see cref="MidlineProfileEvaluator"/>). Reads <see cref="MeasurementDefinition.RegionRefName"/> = a thin
+    /// centre-line strip of the front skin, selected on the sliders-0 mesh so the same skin is read on every preset
+    /// (a min-Z trace of the plain centre line would follow cleavage once a bust closes over it), and one
+    /// <see cref="MeasurementDefinition.VertexRefNames"/> entry: the navel for <see cref="MidlineProfileMetric.LowerBellyBulge"/>,
+    /// the reference point for <see cref="MidlineProfileMetric.BellyLead"/> (none for <see cref="MidlineProfileMetric.BellyDepth"/>,
+    /// <see cref="MidlineProfileMetric.BellySagitta"/> or <see cref="MidlineProfileMetric.BellyCrease"/>).
+    /// <see cref="MeasurementDefinition.ProfileMetric"/> picks what is read.</summary>
+    MidlineProfile = 10,
+}
+
+/// <summary>What a <see cref="MeasurementKind.MidlineProfile"/> measurement reads from the centre-line front contour.</summary>
+public enum MidlineProfileMetric
+{
+    /// <summary>How far (raw units) the contour comes forward past the straight line from the strip's bottom
+    /// (the mons) to the navel's height: the bulge of the lower belly, the part that reads as a paunch.</summary>
+    LowerBellyBulge = 0,
+    /// <summary>Front-to-back depth (raw units) of the torso at the strip's most forward point: from that point back
+    /// to the torso's back outline at the same height.</summary>
+    BellyDepth = 1,
+    /// <summary>How far (raw units) the contour's most forward point sits in front of key vertex A, e.g. the upper
+    /// sternum: whether the belly sticks out compared with the body's own chest wall rather than on a big frame.</summary>
+    BellyLead = 2,
+    /// <summary>How far (raw units) the contour comes forward past the straight line from the strip's bottom (the
+    /// mons) to its top (the sternum base): the bulge of the whole belly, however it is spread above and below the
+    /// navel.</summary>
+    BellySagitta = 3,
+    /// <summary>How far (raw units) the contour dips back behind the straight line from its most forward point to the
+    /// strip's top: the step above a lower-belly pad, near zero when the belly is one smooth bulge.</summary>
+    BellyCrease = 4,
 }
 
 /// <summary>What a <see cref="MeasurementKind.TorsoTrace"/> measurement reads from the torso trace.</summary>
@@ -607,6 +637,10 @@ public class MeasurementDefinition
     /// <summary>Only consulted when <see cref="Kind"/> is <see cref="MeasurementKind.TorsoTrace"/>: what is read
     /// from the torso trace.</summary>
     public TorsoTraceMetric TraceMetric { get; set; } = TorsoTraceMetric.StemWindowFlare;
+
+    /// <summary>Only consulted when <see cref="Kind"/> is <see cref="MeasurementKind.MidlineProfile"/>: what is read
+    /// from the centre-line front contour.</summary>
+    public MidlineProfileMetric ProfileMetric { get; set; } = MidlineProfileMetric.LowerBellyBulge;
 
     /// <summary>Only consulted when <see cref="Kind"/> is <see cref="MeasurementKind.Girth"/>: how the
     /// per-slice girths are reduced to one value.</summary>
@@ -1155,14 +1189,17 @@ public static class MeasurementMath
     {
         MeasurementKind.RatioDistance or MeasurementKind.Angle or MeasurementKind.TorsoTrace => 4,
         MeasurementKind.MeasurementRatio => 0,
+        MeasurementKind.MidlineProfile => 1, // the navel
         _ => 2,
     };
 
     /// <summary>True for the kinds that read a named region (<see cref="MeasurementDefinition.RegionRefName"/>):
     /// <see cref="MeasurementKind.RegionVolume"/> and <see cref="MeasurementKind.Girth"/> (instead of key vertices),
-    /// and <see cref="MeasurementKind.TorsoTrace"/> (alongside its sternum and widest-chest key vertices).</summary>
+    /// and <see cref="MeasurementKind.TorsoTrace"/> / <see cref="MeasurementKind.MidlineProfile"/> (alongside their key
+    /// vertices).</summary>
     public static bool ReadsRegion(MeasurementKind kind) =>
-        kind == MeasurementKind.RegionVolume || kind == MeasurementKind.Girth || kind == MeasurementKind.TorsoTrace;
+        kind == MeasurementKind.RegionVolume || kind == MeasurementKind.Girth || kind == MeasurementKind.TorsoTrace
+        || kind == MeasurementKind.MidlineProfile;
 
     /// <summary>Names of the measurements that are written to the measurement cache (and fingerprinted, so they
     /// count toward cache completeness): exactly the <see cref="MeasurementDefinition.Enabled"/> rows. First row

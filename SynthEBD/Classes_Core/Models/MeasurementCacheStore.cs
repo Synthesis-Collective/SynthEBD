@@ -431,6 +431,14 @@ public static class MeasurementCacheStore
                 if (def.TraceMetric != TorsoTraceMetric.LatFlare)
                     AppendVertexRefs(sb, def.VertexRefNames, keyVerticesByName, regionsByName);
             }
+            // MidlineProfile only: the metric, the algorithm's version, and (bulge, lead) key vertex A, which it reads
+            // alongside the strip region.
+            if (def.Kind == MeasurementKind.MidlineProfile)
+            {
+                sb.Append("PM=").Append((int)def.ProfileMetric).Append("|PV=").Append(MidlineProfileEvaluator.AlgorithmVersion).Append('|');
+                if (MidlineProfileEvaluator.ReadsReferencePoint(def.ProfileMetric))
+                    AppendVertexRefs(sb, def.VertexRefNames, keyVerticesByName, regionsByName);
+            }
             // RegionVolume reads a single named region's box, not key vertices. Like a BoundingBox
             // key vertex, the defining identity is (ShapeName, box coords, expected cap count) —
             // the resolved patch/loops/caps are session-derived and never enter the fingerprint.

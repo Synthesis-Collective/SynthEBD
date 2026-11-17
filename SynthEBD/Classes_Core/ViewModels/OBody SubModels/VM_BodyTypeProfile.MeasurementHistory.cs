@@ -46,6 +46,7 @@ public partial class VM_BodyTypeProfile
         nameof(VM_MeasurementDefinition.GirthAggregate),
         nameof(VM_MeasurementDefinition.GirthStep),
         nameof(VM_MeasurementDefinition.TraceMetric),
+        nameof(VM_MeasurementDefinition.ProfileMetric),
         nameof(VM_MeasurementDefinition.MeasurementRefA),
         nameof(VM_MeasurementDefinition.MeasurementRefB),
         nameof(VM_MeasurementDefinition.Enabled),
@@ -57,13 +58,13 @@ public partial class VM_BodyTypeProfile
         MeasurementAxis? NumeratorAxis, MeasurementAxis? DenominatorAxis, MeasurementAxis? AngleViewAxis,
         string VertexRefA, string VertexRefB, string VertexRefC, string VertexRefD,
         string RegionRefName, GirthAggregate GirthAggregate, float GirthStep, TorsoTraceMetric TraceMetric,
-        string MeasurementRefA, string MeasurementRefB, bool Enabled)
+        MidlineProfileMetric ProfileMetric, string MeasurementRefA, string MeasurementRefB, bool Enabled)
     {
         public static MeasurementRowState Of(VM_MeasurementDefinition m) => new(
             m.Name ?? "", m.Kind, m.Axis, m.NumeratorAxis, m.DenominatorAxis, m.AngleViewAxis,
             m.VertexRefA ?? "", m.VertexRefB ?? "", m.VertexRefC ?? "", m.VertexRefD ?? "",
             m.RegionRefName ?? "", m.GirthAggregate, m.GirthStep, m.TraceMetric,
-            m.MeasurementRefA ?? "", m.MeasurementRefB ?? "", m.Enabled);
+            m.ProfileMetric, m.MeasurementRefA ?? "", m.MeasurementRefB ?? "", m.Enabled);
 
         /// <summary>Writes every field except Name onto <paramref name="m"/> (Fody skips unchanged values).</summary>
         public void ApplyFieldsTo(VM_MeasurementDefinition m)
@@ -73,6 +74,7 @@ public partial class VM_BodyTypeProfile
             m.VertexRefA = VertexRefA; m.VertexRefB = VertexRefB; m.VertexRefC = VertexRefC; m.VertexRefD = VertexRefD;
             m.RegionRefName = RegionRefName; m.GirthAggregate = GirthAggregate; m.GirthStep = GirthStep;
             m.TraceMetric = TraceMetric;
+            m.ProfileMetric = ProfileMetric;
             m.MeasurementRefA = MeasurementRefA; m.MeasurementRefB = MeasurementRefB;
             m.Enabled = Enabled;
         }

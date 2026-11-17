@@ -948,6 +948,13 @@
                                                                       SelectedValue="{Binding TraceMetric, UpdateSourceTrigger=PropertyChanged}"
                                                                       Visibility="{Binding ShowTraceMetricField, Converter={StaticResource BoolToVis}}"
                                                                       local:DocTooltip.Key="BodyTypeProfiles.MeasurementTraceMetric"/>
+                                                            <!-- MidlineProfile rows: what is read from the centre-line front contour. -->
+                                                            <ComboBox ItemsSource="{Binding ProfileMetricOptionsList}"
+                                                                      SelectedValuePath="Value"
+                                                                      DisplayMemberPath="Label"
+                                                                      SelectedValue="{Binding ProfileMetric, UpdateSourceTrigger=PropertyChanged}"
+                                                                      Visibility="{Binding ShowProfileMetricField, Converter={StaticResource BoolToVis}}"
+                                                                      local:DocTooltip.Key="BodyTypeProfiles.MeasurementProfileMetric"/>
                                                         </Grid>
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>

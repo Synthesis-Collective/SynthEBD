@@ -8571,6 +8571,21 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
                     : (float?)null;
                 continue;
             }
+            if (m.Kind == MeasurementKind.MidlineProfile)
+            {
+                m.LiveValue = BodySlideMeasurementEvaluator.TryEvaluateMidlineProfile(
+                    m.DumpToModel(), keyVertsByName,
+                    (shape, idx) => viewer.TryGetCurrentVertex(shape, idx, out var p) ? (OpenTK.Mathematics.Vector3?)p : null,
+                    shape => viewer.GetShapePositions(shape),
+                    shape => viewer.GetShapeBoneInfo(shape),
+                    resolvedRegions,
+                    shape => viewer.BodyShape().GetZeroedShapePositions(shape, 0),
+                    shape => viewer.GetShapeIndices(shape),
+                    out float mv, out _)
+                    ? mv
+                    : (float?)null;
+                continue;
+            }
             if (MeasurementMath.ReadsRegion(m.Kind))
             {
                 // RegionVolume / Girth read a baked region + the shape's deformed positions, not key
@@ -12954,6 +12969,7 @@ public class VM_MeasurementDefinition : VM
         GirthAggregate = source.GirthAggregate;
         GirthStep = source.GirthStep;
         TraceMetric = source.TraceMetric;
+        ProfileMetric = source.ProfileMetric;
         var ops = source.MeasurementRefNames ?? new List<string>();
         MeasurementRefA = ops.Count > 0 ? ops[0] ?? "" : "";
         MeasurementRefB = ops.Count > 1 ? ops[1] ?? "" : "";
@@ -13024,6 +13040,10 @@ public class VM_MeasurementDefinition : VM
 
     /// <summary>For a <see cref="MeasurementKind.TorsoTrace"/> measurement, what is read from the torso trace.</summary>
     public TorsoTraceMetric TraceMetric { get; set; } = TorsoTraceMetric.StemWindowFlare;
+
+    /// <summary>For a <see cref="MeasurementKind.MidlineProfile"/> measurement, what is read from the centre-line
+    /// front contour.</summary>
+    public MidlineProfileMetric ProfileMetric { get; set; } = MidlineProfileMetric.LowerBellyBulge;
 
     /// <summary>For a <see cref="MeasurementKind.MeasurementRatio"/> measurement, the numerator (A) and
     /// denominator (B) measurement names. Shown in the A / B cells in place of the key-vertex pickers.
@@ -13105,7 +13125,8 @@ public class VM_MeasurementDefinition : VM
     /// instead of the distance axis.</summary>
     public bool ShowAngleViewField => Kind == MeasurementKind.Angle;
     public bool ShowDistanceAxisPicker => Kind != MeasurementKind.Angle && Kind != MeasurementKind.MeasurementRatio
-                                          && Kind != MeasurementKind.Girth && Kind != MeasurementKind.TorsoTrace;
+                                          && Kind != MeasurementKind.Girth && Kind != MeasurementKind.TorsoTrace
+                                          && Kind != MeasurementKind.MidlineProfile;
 
     /// <summary>True for Girth: the Axis cell shows the slice-reduction picker (<see cref="GirthAggregate"/>).</summary>
     public bool ShowGirthAggregateField => Kind == MeasurementKind.Girth;
@@ -13133,6 +13154,21 @@ public class VM_MeasurementDefinition : VM
 
     public IReadOnlyList<TraceMetricOption> TraceMetricOptionsList => TraceMetricOptions;
 
+    /// <summary>True for MidlineProfile: the Axis cell shows the profile-metric picker (<see cref="ProfileMetric"/>).</summary>
+    public bool ShowProfileMetricField => Kind == MeasurementKind.MidlineProfile;
+
+    /// <summary>Display labels for <see cref="MidlineProfileMetric"/>.</summary>
+    public static IReadOnlyList<ProfileMetricOption> ProfileMetricOptions { get; } = new[]
+    {
+        new ProfileMetricOption(MidlineProfileMetric.LowerBellyBulge, "Lower belly bulge"),
+        new ProfileMetricOption(MidlineProfileMetric.BellyDepth, "Belly depth"),
+        new ProfileMetricOption(MidlineProfileMetric.BellyLead, "Belly ahead of A"),
+        new ProfileMetricOption(MidlineProfileMetric.BellySagitta, "Whole belly bulge"),
+        new ProfileMetricOption(MidlineProfileMetric.BellyCrease, "Crease above the belly"),
+    };
+
+    public IReadOnlyList<ProfileMetricOption> ProfileMetricOptionsList => ProfileMetricOptions;
+
     /// <summary>True for MeasurementRatio: the A / B cells show measurement-name pickers (numerator,
     /// denominator) instead of key-vertex pickers.</summary>
     public bool ShowMeasurementRefFields => Kind == MeasurementKind.MeasurementRatio;
@@ -13142,9 +13178,10 @@ public class VM_MeasurementDefinition : VM
     /// dropdown.</summary>
     public bool ShowRegionField => MeasurementMath.ReadsRegion(Kind);
 
-    /// <summary>The vertex-ref columns are enabled for the distance/ratio kinds and for TorsoTrace (its sternum
-    /// points, alongside the region), and disabled for RegionVolume / Girth.</summary>
-    public bool ShowVertexRefFields => !MeasurementMath.ReadsRegion(Kind) || Kind == MeasurementKind.TorsoTrace;
+    /// <summary>The vertex-ref columns are enabled for the distance/ratio kinds, for TorsoTrace (its sternum
+    /// points, alongside the region) and for MidlineProfile (the navel, in A), and disabled for RegionVolume / Girth.</summary>
+    public bool ShowVertexRefFields => !MeasurementMath.ReadsRegion(Kind) || Kind == MeasurementKind.TorsoTrace
+                                       || Kind == MeasurementKind.MidlineProfile;
 
     /// <summary>Display-friendly labels for <see cref="MeasurementAxis"/>. Viewer positions are in
     /// HelixToolkit Y-up space (see BodySlideDeformer remarks), so X=left/right, Y=up/down, Z=front/back.</summary>
@@ -13185,7 +13222,7 @@ public class VM_MeasurementDefinition : VM
         bool isRatio = Kind == MeasurementKind.MeasurementRatio;
         var refs = new List<string>();
         if (!isRatio && !string.IsNullOrEmpty(VertexRefA)) refs.Add(VertexRefA);
-        if (!isRatio && !string.IsNullOrEmpty(VertexRefB)) refs.Add(VertexRefB);
+        if (!isRatio && MeasurementMath.VertexRefCount(Kind) >= 2 && !string.IsNullOrEmpty(VertexRefB)) refs.Add(VertexRefB);
         if (MeasurementMath.VertexRefCount(Kind) >= 3 && !string.IsNullOrEmpty(VertexRefC)) refs.Add(VertexRefC);
         if (MeasurementMath.VertexRefCount(Kind) == 4 && !string.IsNullOrEmpty(VertexRefD)) refs.Add(VertexRefD);
         return new MeasurementDefinition
@@ -13201,12 +13238,25 @@ public class VM_MeasurementDefinition : VM
             GirthAggregate = Kind == MeasurementKind.Girth ? GirthAggregate : GirthAggregate.Max,
             GirthStep = Kind == MeasurementKind.Girth ? GirthStep : 1.0f,
             TraceMetric = Kind == MeasurementKind.TorsoTrace ? TraceMetric : TorsoTraceMetric.StemWindowFlare,
+            ProfileMetric = Kind == MeasurementKind.MidlineProfile ? ProfileMetric : MidlineProfileMetric.LowerBellyBulge,
             MeasurementRefNames = isRatio
                 ? new List<string> { MeasurementRefA?.Trim() ?? "", MeasurementRefB?.Trim() ?? "" }
                 : new List<string>(),
             Enabled = Enabled,
         };
     }
+}
+
+/// <summary>Paired (value, display-label) for a MidlineProfile row's metric ComboBox.</summary>
+public sealed class ProfileMetricOption
+{
+    public ProfileMetricOption(MidlineProfileMetric value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+    public MidlineProfileMetric Value { get; }
+    public string Label { get; }
 }
 
 /// <summary>Paired (value, display-label) for a TorsoTrace row's metric ComboBox.</summary>
