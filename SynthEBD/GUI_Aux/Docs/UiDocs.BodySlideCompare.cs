@@ -26,8 +26,8 @@ public static partial class UiDocs
             motivation: "Most body mods ship no skin of their own; compatible skins come in separate texture mods, often ones you keep switched off because only one skin can be active in-game.");
 
         Add("BodySlideCompare.PresetFilter",
-            layperson: "Type here to narrow the preset dropdown below to names containing what you typed.",
-            technical: "Case-insensitive substring filter over the pane's preset list, re-applied on every keystroke. The Zeroed entry always stays. The current selection is preserved when it still passes the filter, so typing never blanks the viewer underneath.",
+            layperson: "Type here to narrow the preset dropdown below to names containing what you typed. Paste name@weight (e.g. MyPreset@25) to show that preset at that weight right away.",
+            technical: "Case-insensitive substring filter over the pane's preset list, re-applied on every keystroke. The Zeroed entry always stays. The current selection is preserved when it still passes the filter, so typing never blanks the viewer underneath. Text of the form {name}@{0-100} (split on the last '@') filters on the name; when the name equals a listed preset's label (case-insensitive, exact case preferred) that preset is selected and Weight is set to the given value.",
             motivation: "Preset libraries routinely run to hundreds of entries; scrolling an unfiltered dropdown to find one body type is slow.");
 
         Add("BodySlideCompare.Preset",

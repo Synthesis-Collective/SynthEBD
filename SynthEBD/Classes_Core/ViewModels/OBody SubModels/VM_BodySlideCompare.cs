@@ -533,7 +533,7 @@ public class VM_BodySlideComparePane : VM
                     break;
 
                 case nameof(PresetFilterText):
-                    RebuildFilteredPresets();
+                    RebuildFilteredPresets(applyPresetWeightToken: true);
                     break;
 
                 case nameof(SelectedPreset):
@@ -1016,13 +1016,17 @@ public class VM_BodySlideComparePane : VM
     }
 
     /// <summary>Re-applies <see cref="PresetFilterText"/> (Zeroed always stays), preserving the
-    /// current selection when it survives the filter so typing doesn't blank the viewer.</summary>
-    private void RebuildFilteredPresets()
+    /// current selection when it survives the filter so typing doesn't blank the viewer.
+    /// A pasted "{preset}@{weight}" filters on the name part and, when it names a listed preset
+    /// exactly, selects that preset at that weight.</summary>
+    private void RebuildFilteredPresets(bool applyPresetWeightToken = false)
     {
         var previous = SelectedPreset;
 
         FilteredPresets.Clear();
         string filter = PresetFilterText?.Trim() ?? "";
+        bool isToken = PresetWeightToken.TryParse(filter, out string tokenName, out int tokenWeight);
+        if (isToken) filter = tokenName;
         foreach (var preset in _allPresets)
         {
             if (!preset.IsZeroed && filter.Length > 0
@@ -1031,6 +1035,18 @@ public class VM_BodySlideComparePane : VM
                 continue;
             }
             FilteredPresets.Add(preset);
+        }
+
+        if (isToken && applyPresetWeightToken)
+        {
+            var exact = FilteredPresets.FirstOrDefault(p => !p.IsZeroed && string.Equals(p.Label, tokenName, StringComparison.Ordinal))
+                ?? FilteredPresets.FirstOrDefault(p => !p.IsZeroed && string.Equals(p.Label, tokenName, StringComparison.OrdinalIgnoreCase));
+            if (exact != null)
+            {
+                Weight = tokenWeight;
+                SelectedPreset = exact;
+                return;
+            }
         }
 
         SelectedPreset = previous != null && FilteredPresets.Contains(previous) ? previous : null;
