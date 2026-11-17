@@ -61,6 +61,7 @@ category)**. Goal for this phase: drive every **CBBE 3BA** cell to **Approved**.
 ## ▶ Current focus
 
 - **Phase:** locking in **CBBE 3BA**. CBBE is parked (⏳) until the transfer.
+- **▶ Build / BellyShape (2026-11-15):** BellyShape:Protruding = `lower_belly_bulge >= 0.90 AND belly_lead >= 4.76` (belly midline v2 + v3: 45/47 belly reads; misses Nordic Curvy Athletic Anime 7B Max 3@0, an odd shape, and Ku Box Cleric Beast@50). **Open SynthEBD once (build of 2026-11-15 or later) so it measures `belly_lead`.** Judged Build 112/138 after the user moved the lead cut 4.67 -> 4.76 (fixes (Domina Girl)@100 and (Aedric BlessTHICK)@75). Next: `obody_arm_tools/build_review4.txt` (Build; its Chubby rows were drawn under v1), then re-approve Arms, Waist, ExtremeShape, BellyShape, BellyMorph (frames v6 2026-11-15: Slightly Protruding tier, Athletic arms >= 0.4292). Details: 2026-11-15 session log.
 - **Later (after male AND female rule authoring is complete):** build a Descriptor rule-authoring skill beside
   `AISkills/synthebd-config-authoring/`: audit and de-duplicate the `obody_arm_tools/*.py` helpers, compile them
   into an indexed library, write the skill `.md`, scan both for PG language, and add the corpus to the repo.
@@ -169,13 +170,13 @@ category)**. Goal for this phase: drive every **CBBE 3BA** cell to **Approved**.
 | BicepBulge  | ✅ 2 | ⏳ — | **APPROVED 2026-09-23.** leaf (`D14`); **3 values since `D41`**: Normal / Pronounced `0.437-0.442` / Very Pronounced `>= 0.442` on `Arm_Bicep_Ratio`; Build reads Very Pronounced only; 42/45 on the D41 worklist |
 | BellyShape  | ✅ 2 | ⏳ — | **APPROVED 2026-09-21.** Flat / Protruding on `sternum_to_belly` (`Protruding > 0.85`); `Sucked In` dropped (`D35`) |
 | TrunkThickness | ✅ 5 | ⏳ — | **APPROVED 2026-09-22.** Thin <9.60 / Medium / Thick >=12.30 / Very Thick >=15.70 on `Arch_to_BellyFlab`; Pregnant = belly bump AND (hips <30.55 OR arms `Arm_Pinch` <7.74) (`D34`, `D40`); 55/60 on judged rows |
-| BellyMorph  | ✅ — | ⏳ — | **APPROVED 2026-09-21.** slider-only (`MuscleAbs`): Low Definition <40 / Toned 40-70 / Muscular 70-195 / Very Muscular >=195 (`D39`, `D39b`); judged with normal maps off. No measurement rules, so absent from the scan |
-| BustHeight  | ✅ 3 | ⏳ 3 | **APPROVED 2026-10-08.** leaf; refit on the breast-region key vertices (`D49`, `D50`): Sagging ratio `>= 1.20` at proj `>= 12`, `>= 2.65` at proj 5-6; Lifted unchanged; 36/40 judged in 3D |
+| BellyMorph  | ✅ — | ⏳ — | **APPROVED 2026-09-21.** slider-only (`MuscleAbs`): Low Definition <40 / Toned 40-70 / Muscular 70-195 / Very Muscular >=195 (`D39`, `D39b`); judged with normal maps off. Slider-kind rules since the Auto-Annotation merge; baseline `d647e153f3` recorded 2026-10-27 (same cuts) |
+| BustHeight  | ✅ 3 | ⏳ 3 | **RE-APPROVED 2026-10-25** by the user after reviewing the classification (hash `0785dfd392`; earlier approval `0b2170926e`). Re-fit after the breast-region edit: Sagging ratio `>= 1.35` at proj `>= 12` + fold branch on `bust_apex_above_fold < 2.6` (`BustFold` KV); Lifted gated on `L_Breast_Vol`, plus ratio `< 0.95` at any size; 91/104 judged |
 | BustSize    | ✅ 7 | ⏳ — | **RE-APPROVED 2026-10-08** (hash `a574fefdc7`, after `D51`; earlier approvals `fad252271d`, `15bb88b441`). 3BA-only; CBBE gains it via transfer (`D2`). Flat = `sternum_to_chest < 0.80` AND vol `< 300` (`D50`); Petite `< 300` / Small `< 360` / Medium `< 600` / Large `< 1150` / Very Large `< 1600` / Enormous on `L_Breast_Vol` (`D51`) |
 | Butt        | ✅ 4 | ⏳ 4 | **APPROVED 2026-10-08.** leaf; Flat `< 2.05` / Medium (default) / Large `>= 3.09` / Very Large `>= 4.07` AND `GluteFold_Projection >= 4.10` on `fold_to_butt` (`D47`) |
 | Chest       | ✅ 3 | ⏳ 0 | **APPROVED 2026-10-08.** Petite = BustSize Flat/Petite/Small, Medium = default (BustSize Medium), Busty = Large and up; 17/18 judged in 3D after `D51`. 3BA reads `BustSize`; CBBE's Cup-based Chest rules removed (`D42`) -- the transfer restores Chest there |
 | Hips        | ✅ 3 | ⏳ 3 | **APPROVED 2026-09-13.** leaf; now `hip_width` (absolute X span of the re-boxed hip-side KVs) -- Narrow < 25.5 / Wide > 30.3; see `N2`, `D20` |
-| ExtremeShape | ✏️ 7 | ⏳ 6 | Renamed from `Realism` 2026-10-23. **Multi-value**: a preset may carry several part values (no mutual `NOT` refs). Default `None`; `Any` = rollup of the parts. v5 (2026-10-24): approval review done; WaistPinch being re-judged (armpit-anchored). Leaf since v1 (no refs) |
+| ExtremeShape | ✅ 8 | ⏳ 6 | **APPROVED 2026-10-27** (hash `77f54ae28d`). Renamed from `Realism` 2026-10-23. **Multi-value**: a preset may carry several part values (no mutual `NOT` refs); default `None`; `Any` = rollup. Chest `L_Breast_Vol > 2090`; ChestLift sag `< 1.014`; Butt 3-group angle/projection staircase; WaistPinch `waist_to_hip < 0.37`; HipWidth 2 groups; ShoulderWidth `shoulder_width < 22.1`; Thighs v5 AND (`thigh_to_waist >= 1.133` OR thighs `>= 20`). Leaf (no refs) |
 | Shape       | ✅ 10 | ⏳ 5 | **APPROVED 2026-10-22** (hash `ddfab9e2a0` = v5.11 `3180be9b56` after an app save, see 2026-10-23 log; earlier freezes `d72518a0ac` / `293fc5dbe9`, provisional `5b89a36bcd`). Apple scaled to the frame (`belly_proj2_to_hip`), Rectangle needs hips not wider than the shoulders, small-hip Pear vs Hourglass by lat flare + bust width; Hourglass / Pear / Bottom Hourglass / Rectangle / Spoon / Inverted Triangle / Apple; bodies whose wide, large bust hides the waist match none and take the default `Ambiguous`; torso-trace stem window + lat flare (`D54`), v5.8 AmBarbarian fix, v5.9 Ambiguous + big-bust Pear; 93/96 on the current verdicts; reads `ShoulderWidth` |
 | ShoulderMorph | ✅ 1 | ⏳ — | **APPROVED 2026-09-26.** leaf (`D12`); Normal / Muscular on `Delt_Cap_Ratio >= 0.435`; feeds Build |
 | ShoulderWidth | ✅ 2 | ⏳ — | **APPROVED 2026-09-26.** leaf (`D12`); Narrow < 28.0 / Medium / Wide >= 31.5 on `shoulder_width` (apparent width, deltoid-contaminated); read by Shape and Build |
@@ -452,6 +453,8 @@ equivalent -- they became `Build:Chubby`. Kept for the evidence trail.
 | **3BA** | ✅ | 3 | Lifted, Typical, Sagging | `chest_projection`, `chest_sag_ratio` | -- |
 | CBBE (defer) | ⏳ | 3 | Lifted, Typical, Sagging | `chest_projection`, `chest_sag_ratio` | -- |
 
+**Notes / opinions (2026-10-25, re-fit after the 2026-10-24 breast-region edit; RE-APPROVED 2026-10-25 by the user after a review session, hash `0785dfd392`):** the areola edit raised `chest_sag_ratio` on 1,705 slices, so the approved cuts called many large busts Sagging that read Typical. Re-judged on 104 slices (`obody_arm_tools/bh_verdicts.py` = banked annotations + `bustheight_rr_verdicts.json`; lists `bustheight_rr_*`, `bustheight_shelf_review`, `bustheight_fold_review`). Applied (`apply_bustheight_fold.py`): new Coordinate KV `BustFold` (v6276, lowest `L_Breast_Conservative` vertex under the apex, zeroed Y 90.79) and measurement `bust_apex_above_fold` (`SignedAxisDistance` Y, `L_ChestFront` - `BustFold`): how high the bust's front sits above the fold, the clinical sag test. Lifted = ratio `< 1.15` AND vol `< 1700`, or ratio `< 1.28` AND vol `< 900`. Sagging = ratio `>= 1.35` at proj `>= 12` (was 1.20); small-bust groups unchanged; fold `< 2.6` AND ratio `>= 1.15` AND vol `>= 900`, or fold `< 2.6` AND ratio `>= 1.28` AND vol `>= 140` (split so no group overlaps Lifted). Lifted group 3 (`apply_bustheight_lifted3.py`): ratio `< 0.95` AND fold `>= 2.6` at any size -- the volume gate had left CrystalMommy@50-100 (ratio 0.53-0.70) Typical; the fold gate keeps Ku Box Hippo (0.964, fold 1.40, judged Sagging) out. Verified from the cache after Match Presets: cached fold matches the offline values (median diff 1e-5; 141 rows differ where the app's preset file differs from the offline corpus), 91/104 judged (live was 63/104); corpus Typical 21,232 / Lifted 2,218 / Sagging 355. Accepted misses: FinVahzahSlen@25 and Gladiator ObMassive@75 (a shelf outline -- flat upper bust then a steep drop, from BreastsFantasy -- which the user reads as heavy but which is not low mass; side-cut two-segment bend detects it, AUC 0.91), Hroki@100, EMMA FROST@25, ousnius 0049@75, flat busts (coin flip), AA_MiniLoona@0 / Luciana@50 / Dino_041@100 (fold 2.8-3.2, overlapping Typicals), Mizuki Shiranui@25, Ku Box Hippo@100. Tried and dropped: volume-normalised ratios, side-outline curvature, the user's `BustDroopAngle` rows (they track the shelf, AUC 0.90, but shelves mostly read Typical), a droop-slider vertex search, the share of bust volume below the fold. Bust-belly contact (MadisonLarra) needs a cut-based measurement the app lacks; the fold branch catches MadisonLarra anyway.
+
 **Notes / opinions (2026-10-08, `D49`/`D50`; APPROVED 2026-10-08, hash `0b2170926e`):** ratio = `chest_sag_ratio` (vertical drop / forward projection from `ClavicleCenter` to `L_ChestFront`), proj = `chest_projection`; both now measured to the breast-region front point (nipple excluded, `D49`). Lifted = ratio `< 1.15`, or `< 1.30` at proj `< 12`. Sagging = ratio `>= 1.20` at proj `>= 12`, `>= 1.9` at `>= 8`, `>= 2.3` at `>= 6`, `>= 2.65` at `>= 5`. Typical = default. 36/40 judged in 3D; accepted misses Devonix FinVahzahSlen @25 (twin of SyndiChips @100), Flying-Dutchman-09 @100 and VanityElf Slim to Thiccc @75 (proj 12.0 edge), ousnius 0049 @75. Small busts need a high ratio to read as sagging because the ratio divides by a small projection. No category reads BustHeight, but Realism's `UnrealisticChestLift` uses the same two measurements, so a re-measure of `L_ChestFront` moves both.
 
 ### BustSize  (3BA-only; CBBE gets it via transfer)
@@ -521,7 +524,7 @@ CBBE / 3BA) are gone from both profiles, as are the catalog entry and every refe
 ### ExtremeShape  (renamed from `Realism` 2026-10-23)
 | | Status | Rules | Values | Key measurements | Reads |
 |--|--|--|--|--|--|
-| **3BA** | ✏️ | 7 | Any (rollup), Chest, ChestLift, Butt, Thighs, WaistPinch, HipWidth; default None | `chest_projection`, `chest_sag_ratio`, `butt_projection`, `thigh_thickness_to_hip`, `waist_to_hip` | self + `TrunkThickness:{Thin,Medium}` + `BellyMorph:Muscular` |
+| **3BA** | ✅ | 8 | Any (rollup), Chest, ChestLift, Butt, Thighs, WaistPinch, HipWidth, ShoulderWidth; default None | `L_Breast_Vol`, `chest_sag_ratio`, `chest_projection`, `butt_proj_to_hip_girth`, `Butt_Projection_Angle2`, `thigh_to_butt2`, `waist_to_hip`, `hip_width`, `shoulder_width`, `thigh_thickness`, `thigh_thickness_to_hip`, `thigh_to_waist` | self only (`Any` reads its parts) |
 | CBBE (defer) | ⏳ | 6 | (same 6 values) | + `chest_proj_to_chest_width` | self only |
 
 **Notes / opinions:** _(to fill)_ -- 3BA Realism additionally reads `Belly`, so Belly changes on 3BA
@@ -576,6 +579,55 @@ can flip Realism (tier-2, after Belly).
     thighs is extreme even with a modest projection (Extreme Huge@0, Fin Vahzah Slen@100). Excludes DaughterOfMalacath
     @100 (0.311; the user's barely-no -- a very powerful build can hold a sharp angle, but not much beyond this).
     48/48 Butt verdicts (Alien 2.0@100 skipped as a near-duplicate of the judged Alien 2.1@100). 375 slices.
+- **2026-10-27 -- v6** (`apply_extremeshape_v6.py`; lists `_waistpinch2_review.txt`, `_waistpinch_band_review.txt`;
+  fit `waistpinch3_fit.py`). The armpit-anchored re-judge showed the eye follows waist / hip after all, so the earlier
+  hip-anchored WaistPinch verdicts stand (63 verdicts, merged into `extremeshape_judged.json` / `_yes_tags.json`).
+  The 0.37-0.43 band split 9/8 on w/h alone; the user's yes rows there have slimmer thighs for the hips (full thighs
+  fill the outline below the hip, so the narrowing reads as a curve). Lineage@0 re-judged no: its very narrow
+  shoulders read as a pinched waist -> the user added value **`ShoulderWidth`** (no rule yet; add it to `Any` when it
+  gets one). **WaistPinch** = `waist_to_hip < 0.37` OR (`waist_to_hip < 0.4324` AND `thigh_thickness_to_hip < 0.476`):
+  61/63 (misses (XXTB)@0 yes at thigh 0.480; Golden Rounded@50 no at w/h 0.327, its wide bust hides the waist).
+  Thin thigh margin: (Molag Bella)@75 yes 0.4757 vs Sappho@0 no 0.4764. 422 slices (was ~685). HipWidth overlaps by
+  design: very wide hips drive both. No Match Presets needed (`thigh_thickness_to_hip` is cached).
+- **2026-10-27 -- v7** (`apply_extremeshape_v7.py`; held-out list `extremeshape_waistpinch3_review.txt`, 20 fresh
+  slices). v6 scored **12/20** held-out: every slim-thigh band row was a no (Divine Goddess 3BA@100, Reika's Desire@25,
+  Enforcers@75, (Dump Truck)@50, ThickBodyPreset@75), so the thigh cue was fitted noise. The band's yeses (CP fertile
+  debilla, Molag Bella, Alien 2.0, XXTB, AstralChubby, Generic XXtra) all come from the 10-23/24 lists; the two later
+  lists have one band yes (CP Chungus@100, also HipWidth) -- read as the user's standard tightening, not a missed cue
+  (MAPA Puffy Inverted @75 0.364 yes on 10-26 vs @0 0.350 no on 10-27). **WaistPinch** = `waist_to_hip < 0.37`:
+  72/83 overall, 39/43 on the two latest lists, 111 slices. Accepted misses: CP Chungus@100 + the older band yeses;
+  extras MAPA Puffy Inverted@0, TopHeavy@50, Pyramid True@25, Golden Rounded@50 (the last two have very narrow
+  shoulders, `shoulder_width` 21.1 / 19.5 -- ShoulderWidth's job). **ShoulderWidth** verdicts so far: yes Lineage@0
+  (20.6), Pyramid True@25 (21.1); every slice >= 24.2 on `extremeshape_shoulderwidth_review.txt` is no. Everything
+  below 24.2 is six families (Golden Rounded, Lineage/Lexi/1 Ultimate, Pyramid True, Perfect, Finale);
+  `extremeshape_shoulderwidth2_review.txt` (18 rows) walks that range to place the cut -- pending.
+- **2026-10-27 -- v8** (`apply_extremeshape_v8.py`; lists `_shoulderwidth_review.txt`, `_shoulderwidth2_review.txt`).
+  **ShoulderWidth** = `shoulder_width < 22.1`: 42/42 verdicts (12 yes), yes up to Lineage@50 21.87, no from
+  Perfect@25 22.33; 19 slices, all the low weights of six narrow families (Golden Rounded, Lineage / Lexi / 1 Ultimate
+  -- identical shoulders, all yes at 0 -- Pyramid True, Perfect). Absolute width is enough; shoulders/hip did not
+  change a call. Added to `Any` (5 slices gain `Any` from it alone). The value was defined only in
+  `OBodySettings.json` TemplateDescriptors; its definition is now copied into the rule file (as HipWidth's is) and the
+  `Any` / ShoulderWidth descriptions are updated in both files (typo "tha" fixed). Backups
+  `*.pre-extremeshape-v8.bak` (rule file + OBodySettings). A ChestLift tag on Golden Rounded@50 (narrow-tail list)
+  was a slip, removed; the v5 re-judge (sagging) stands.
+- **2026-10-27 -- v9** (`apply_extremeshape_v9.py`; list `extremeshape_thighs3_review.txt`). **Thighs** = v5 AND
+  (`thigh_to_waist >= 1.133` OR `thigh_thickness >= 20`), as two OR groups: 69/73 verdicts (v5 59/73), 62 slices
+  (was 107); `Any` 1,267 -> 1,232. CP Strong2 shows the ratio: thighs ~18 at every weight, yes @0/@25 (1.189 /
+  1.135), no @50/@100 (1.086 / 0.990). Cut between CustomPresetTHICK@75 1.131 (no) and CP Strong2@25 1.135 (yes) --
+  placed by this list, so not yet held-out. The `>= 20` branch keeps Ku Box Hippo@75 (24.1 thighs, ratio 1.050).
+  Accepted misses: CP Anime@0 and Lexi@100 (high ratio from a narrow waist; the user tagged CP Anime@0 WaistPinch,
+  but its w/h 0.375 is just above v7's cut), Sanguines Mistress@100 yes vs CP Bunny@100 no at the same 19.3 thighs,
+  CP pear@100 (thigh/hip 0.494). **Thighs signed off by the user after an in-app check; ExtremeShape APPROVED
+  2026-10-27 at `77f54ae28d`.**
+- **2026-10-27 -- sign-off except Thighs.** After re-inspecting the spread the user **signs off Chest, ChestLift,
+  WaistPinch, Butt, HipWidth, ShoulderWidth and the `Any` / `None` rollup**; the category stays Draft until Thighs
+  lands. **Thighs is open:** Sanguines Mistress@25, CP Strong2, Pema123's SlimThicc Fertility@100 and S4rMs'
+  (Natural) Inanna@100 have large thighs that are reasonable for their build -- the eye normalises by torso size
+  (recorded as Thighs no; CP Strong2 at @50, weight unspecified). On 56 Thighs verdicts `thigh_to_waist` separates the
+  yeses from every no v5 tags (AUC 1.00; `thigh / (waist + trunk depth)` ties). v5 + `thigh_to_waist >= cut` scores
+  55/56 for any cut in 1.10-1.17 (miss CP pear@100; Golden Rounded@50 / Molly@50 / Flying-Dutchman@25, the v4
+  failures of th/waist alone, stay out via thigh/hip). 57 slices at 1.15 (v5: 107). Cut to be placed from
+  `extremeshape_thighs3_review.txt` (17 rows over th/waist 0.92-1.60, incl. CP Strong2@0/@25 at 1.189/1.135).
 - **`D24` 2026-09-14:** `UnrealisticChest` gained a fourth group, `chest_projection > 16.0 AND
   `[Belly:Muscular]`, so a slider-assigned Muscular belly is treated like a Flat one instead of
   falling through to the unconditional `> 19`. Purely additive (138 rows gain the value when Muscular
@@ -2314,6 +2366,64 @@ Stable IDs (mirroring `CODE_REVIEW_NOTES.md`). Resolve during sessions; record t
 
 Append newest at the top. Keep entries short: date, what changed, what got approved.
 
+- **2026-11-01 (Build)** -- User's first pass over Build via Show Sample. **Applied:** `Build:Chubby` group 1 gains `![BellyMorph:Muscular] AND ![BellyMorph:Very Muscular]` (`apply_build_abs_veto.py`, backup `*.pre-build-abs-veto.bak`); Very Thick group untouched because BBW has MuscleAbs 100 under a big belly. Offline: Chubby 1,974 -> 1,686 (288 vetoed), Powerful 672 -> 754, Muscular Naked@100 now Powerful, no Powerful+Chubby anywhere. Build hash `b42d35a616`, still Revise. **Decided by the user:** Medium is acceptable for ousnius 0224@50 / 0145@75; high delts alone must not make a body Powerful (drops the Medium arms + muscular delts + thick thighs route, so Dino 065_20 stays non-Powerful). **Candidates, not applied, under review in `build_review.txt`:** Powerful route for Athletic arms + wide shoulders + very pronounced biceps with no thigh requirement (+78 before the veto); block Powerful AND Athletic on `ExtremeShape:WaistPinch`/`HipWidth`; whether Very Thick + Flat stays Chubby (207 slices; `BellyVolume` separated the checked examples); medium-out marginal-bicep light bodies; drop Athletic from delts alone on `Arms:Small`; Curvy from a Large bust alone on small frames. **Fixed in the app:** the Preview tab did not filter rules by gender, so the male Build:Powerful rule showed on female presets (scans and Show Sample were correct). **Tooling:** `engine.py` cannot evaluate Slider-kind conditions, so BellyMorph reads as its default offline; `build_rules_eval.py` computes it from the sliders. Use it for anything that reads Build:Chubby. 175 cached slices have no slider data in the VFS and take the default there.
+- **2026-11-06 (Build)** -- User judged `build_review.txt`: 30/54 matched the live rules. **Taxonomy stated by the user:** Slight / Medium / Curvy / Powerful are mutually exclusive frames; Exaggerated (proportion or size extremes) and Athletic stack on a frame; Athletic and Powerful are exclusive; Chubby can stack with Curvy but is not always Curvy; Curvy = narrow waist with wide hips, or a large bust judged against the frame. **User decisions:** every body gets a frame, so Athletic-only bodies are Medium + Athletic (Stella@75, AmBeefy@75, Sporty ver.2EX+@0, Olegowsom@50; VKs LOTG@75 recategorised Medium + Athletic); Slight must admit athletic arms that are not very bulky (kaosWarriorVCut@0, Athletica@25); Cokesero Variety Slimmer@100 and AA_MadisonLarra@100 are Chubby only (pear frame swallows the bust), Ku Box Renku@100 may be Curvy, Gohanvc0 Lethal Dosage@25 is Curvy through its narrower waist; Pyramid Plus Realistic@100 and AstralBody@100 are not Powerful (very wide hips make thick thighs read shapely; thick arms without bicep protrusion read as fat). Muscular abs are a dominant yes for Powerful, but the rules must reach the same answer without them (CBBE has no abs slider). **Applied 2026-11-06** (`apply_build_frames_v1.py`, backup `*.pre-build-frames-v1.bak`; live rules verified identical to `build_draft_profile.json` on all 23,985 slices; Build hash `b42d35a616` -> `2a41613baf`, still Revise; Waist `2fb18fceee` -> `fa304f45c3`, awaiting re-approval): (1) Medium's disabled group enabled, so Medium is a real rule beside Athletic/Exaggerated; (2) Slight gains routes `Arms:Athletic|Small AND BustSize:Flat|Petite AND !BicepBulge:Very Pronounced AND !Hips:Wide AND !Thighs:Thick AND BellyShape:Flat AND !Chubby AND !Pregnant` (no Pear exclusion); (3) Curvy gains `Chest:Busty AND Build:Chubby AND !Waist:Flat`, with the Waist Flat cut raised `waist_to_butt_width` 0.64 -> 0.69 (Gohanvc0 0.652 in; PariahXIII Predator 0.724, Cokesero 0.732, MadisonLarra 0.866 out; Waist feeds only Build); (4) the Female Powerful Thick-arm route needs Muscular or Very Muscular abs, or hips not Wide, or a Pronounced / Very Pronounced bicep. Offline: verdicts 25 -> 42 of 54 (after the user's corrections); Medium 11,567 -> 13,083, Slight 1,684 -> 2,283, Curvy 6,649 -> 7,312, Powerful 754 -> 608; 3,204 of 23,985 slices change. **Open, one by one:** Exaggerated on Red Sonja@25 and 00Heryx@100; Powerful on Fin Vahzah Slen@50 (Powerful arms + muscular abs); 3BA_Orsimer_Warrior@100 should be Powerful (Athletic arms, very pronounced bicep, wide shoulders); Chubby over-calls on PariahXIII Predator@75, Dragnx2 Good Graces@0, Maestrotuna SandwichBodyColoss@25, Disitinerant Orc@50, ousnius 0920@50; Athletic from delts on small arms (Hiar0 Big@25, LukoPlayz Goth Girl@75); CP Dwarf@100 should be Chubby (muscular abs vetoes it today). Female Beauty Bodybuilder@25 and Themmis Grappler Smaller Boobs@100 drop to Medium + Athletic under (4); both are in review 2.
+- **2026-11-10 (Build)** -- Discussed the 12 review-1 presets still in dispute. **User calls:** Hiar0 Big@25, LukoPlayz Goth Girl@75 and ousnius 0920@50 are fine with Athletic (0920 = Curvy + Athletic; its belly reads pregnant, not chubby, and pregnant bodies can be athletic); Red Sonja@25 and 00Heryx@100 are not Exaggerated (a sharp butt angle balanced by large thighs reads proportional); Fin Vahzah Slen@50 is not Powerful (arms "athletic at best", thighs average), and the user proposed an arms x thighs matrix (large thighs + medium-or-large arms, large arms + medium-or-large thighs, or medium-plus both); forearm width may also matter but is not measured (deferred); CP Dwarf@100 reads Chubby because the bust hides the upper abs and only the bottom pair shows as a protrusion; 3BA_Orsimer_Warrior@100 is Powerful; Dragnx2 Good Graces@0 and Maestrotuna@25 do not have particularly protruding bellies (their `sternum_to_belly` 1.30 / 1.69 is high only because their chests are shallow: absolute `belly_projection` 13.4, lowest of all judged Chubby candidates -- a proper Protruding fix needs belly depth and reopens BellyShape, not done); Disitinerant Orc@50 is within Medium (0.87 vs the 0.85 Protruding cut). PariahXIII Predator@75 is undecided (chubby from the front, not from the side). **Applied** (`apply_build_frames_v2.py`, backups `*.pre-build-frames-v2.bak` for the rule file and OBodySettings.json; live rules verified identical to the simulated draft on all 23,985 slices): (1) ExtremeShape:Butt routes 1-2 need `thigh_to_butt2 >= 0.32` (route 2 was 0.269; route 1 had none); (2) new rules-only categories `ArmSize:Large` (`Arm_Volume >= 450`) and `ThighSize:Full` (`thigh_thickness >= 15.8`), and Female Powerful's Powerful-arms route now needs Large arms, Full thighs or ShoulderMorph:Muscular; (3) Powerful route Athletic arms + Very Pronounced bicep + Wide shoulders + Thick trunk + thighs not Skinny; (4) Chubby's thick-trunk route also vetoed by `BellyMorph:Toned`; (5) new `BellyShape:Very Protruding` (`sternum_to_belly >= 2.2`) and Chubby route Thick trunk + Very Protruding with no abs veto; (6) Female Athletic no longer excludes Pregnant. Offline: 51 of 53 judged presets match (Pariah left out); misses Dragnx2@0 (Medium; no Curvy route fits a Medium chest with a flat waist) and Maestrotuna@25 (Curvy without Athletic). 93 slices go Powerful -> Medium with no Athletic fallback for big muscular arms that lack size elsewhere -- open question to the user. Hashes: Build `ba8e4725f4` (Revise), ExtremeShape `1660b1e9b0`, BellyShape `108eeaf15d`, new ArmSize `b31ddd7751` and ThighSize `37892c765f` (draft). `build_review2.txt` rebuilt with both rounds' boundaries.
+- **2026-11-13 (Build)** -- User judged rebuilt `build_review2.txt`: 40/58 matched (91/111 across both reviews). **Applied** (`apply_build_frames_v3.py`, backup `*.pre-build-frames-v3.bak`; live verified identical to the simulation): `ArmSize:Large` 450 -> 425; Female Powerful's Thick-arms + hips-not-wide route also needs ArmSize:Large. 96/111, none lost. **User reads (not yet applied):** Cerys Smaller@25 Powerful vs 3BA Predator@75 Curvy turns on waist pinch (on a pinched waist limb bulk reads as muscle, on an unpinched one as bulk); slight + visible abs = Athletic (Dino 004@25 yes, 002@25 no); HannaSkyrim BlessedBody@100's strongly visible abs override its thick trunk and it has no protruding belly, while AA_MadisonLarra@100 has a protruding lower belly and much less bicep; Bacetrica LV7@100 has no protruding belly (sternum_to_belly 1.14 says it does); 3BA Ida Apple@100 Medium is acceptable; CustomPresetDibellaChubby@75 has an exaggerated waist pinch (waist_to_hip 0.403 vs the 0.37 WaistPinch cut); CBBE Titanic Strength@75's ChestLift Exaggerated is accepted; Maestrotuna Perky@25 reads Medium + Athletic from arm volume, ab definition and calf volume. **Measurement wishlist:** calf volume, forearm width, a lower-belly protrusion measure (sternum_to_belly disagrees with the user's belly reads on LV7, Hanna, Madison, Dragnx2, Maestrotuna). **Tooling gap:** the 35 "Dino Pack - 3BA_xxx" presets (175 slices) have no slider data offline (the VFS files name them `Dino_3BA_xxx_*`), so their BellyMorph reads as the default in every offline tool; both Dino_3BA_002 and 004 have MuscleAbs 100 (004 adds MuscleMoreAbs_v2 54). **Then applied** `apply_build_frames_v4.py` (backup `*.pre-build-frames-v4.bak`): Chubby's Very Thick route is vetoed when the bicep is Very Pronounced AND the abs are Muscular or Very Muscular (two OR groups); 53 slices lose Chubby (32 -> Powerful, 9 Chubby+Curvy -> Curvy+Powerful); Hanna BlessedBody@100 -> Curvy + Powerful, Madison@100 stays Chubby. One odd result: Disitinerant's (Perky) Khajiit@100 goes Chubby -> Slight despite a very thick trunk (Slight does not exclude Very Thick) -- in review 3. **Tooling fixed:** `build_rules_eval.fill_from_dev_mo2` adds slider data for presets the BS Trainer VFS lacks from `S:\Dev\MO2\mods` (the app's own install); all 4,797 cached presets now have sliders, and the 35 Dino Pack presets read their real BellyMorph (both Dino 002 and 004 @25 are Muscular). **Slight + abs:** no clean rule yet. MuscleMoreAbs_v2 >= 25 is present on every Slight + Athletic read that has it, but LukoPlayz@75 and Jamiedow99@0 are Athletic with 0, and MuscleAbs alone cannot separate Dino 002 from 004; review 3 tests slight bodies with MuscleMoreAbs_v2 >= 40. **Review 3 also probes:** waist pinch as the Powerful discriminator for large thick arms on wide hips (pool 18), the WaistPinch band 0.37-0.41 (pool 95), and the v4 veto. **belly_review.txt** crosses sternum_to_belly with belly_projection to find a Protruding measure that matches the user's eye.
+- **2026-11-14 (Build, BellyShape)** -- User judged `build_review3.txt` (26 of 27 exported; ' - Kas Succubus@0' missing, likely its leading ' - ') and `belly_review.txt` (18). Build 20/26 matched. **Settled:** no narrow-waist route to Powerful (all 9 large-arm pinch rows matched; Cerys Bodyslide preset@0 at waist/shoulder 0.525 reads Curvy, so Cerys Smaller@25 stays a lone miss); the v4 very-thick veto holds (5/6). **User decisions:** Dino_3BA_049_04_Slim_Weight_3@0 is Slight + Athletic (abs had been missed); Build may read Slider conditions directly for a phenotype no leaf category measures -- no hidden helper descriptors for that; the thing to avoid is Build re-deriving a leaf category's phenotype at a different cut. **Applied** `apply_build_frames_v5.py` (backup `*.pre-build-frames-v5.bak`; live identical to the simulation on all 23,985 slices): (A) ExtremeShape WaistPinch `waist_to_hip` < 0.37 -> < 0.38 (PUITA BIG 6@25 0.371, DAEJAN@25 0.373 Exaggerated; CP fertile debilla@100 0.400 and CP pear@75 0.402 not; 27 slices); (B) every Slight group excludes `TrunkThickness:Very Thick` (Disitinerant's (Perky) Khajiit@100 -> Medium; 1 slice); (C) Female Athletic route `Build:Slight AND MuscleAbs >= 40 AND MuscleMoreAbs_v2 >= 40 AND !Powerful AND !Chubby` (Slider conditions; Cover Gurl Bod@0, Maestrotuna (Petite) SandwichBody@0, Dino 049@0; 15 slices). Judged Build 106 -> 112 of 138. **Held for review 4:** Athletic arms on Wide hips not counting as Athletic (PariahXIII Predator@75, CP fertile debilla@100, CP pear@75 all say no; 399 slices). **Unresolved:** CP fertile debilla@100 read Chubby (MuscleAbs 100). **BellyShape:** `belly_projection_2` (ClavicleCenter -> BellyFront Z) separates all 18 belly reads (Protruding >= 6.44, Flat <= 5.81) but misses Dragnx2 Good Graces@0 and Maestrotuna SandwichBodyColoss@25 from earlier Build-context reads. New tool `obody_arm_tools/belly_trace.py` (figures in `obody_arm_tools/belly_trace/`): picks a centre strip on the zeroed body (|X| < 1.5, Y 63-88) so busts cannot capture it, and its sagitta past the pubis -> sternum-base chord separates all 24 reads at every bottom anchor tried (zeroed Y 63/66/68). Built from the existing key vertices (UpperPubisFront, LowerSternumFront) it drops to 21/24 (both Madisons peak right at the sternum base). Shipping it needs a new measurement kind or TorsoTrace metric. **Tooling:** `engine.cond_matches` now evaluates Slider conditions from `slider:<name>` keys that `build_rules_eval` supplies.
+- **2026-11-14 (BellyShape, app)** -- User judged `belly_shortlist.txt` (9): Fertility's Veil@100, Vaermina's Hunger@0, 0920@50, Curse of Eden@0, S4rMs FertilityGoddess+@50 Protruding; Dragnx2@0, Maestrotuna Coloss@25, LV7@100, LV1@75 Flat. belly_projection_2 fell to 22/26. User on Vaermina's Hunger@0: non-physiological profile (fold at the solar plexus, hollow at the navel, a protrusion below the navel that reads as a paunch; likely an ab slider over a chubby stack) -- the paunch below the navel is what reads. **App:** new `MeasurementKind.MidlineProfile` (`MidlineProfileEvaluator`, metrics LowerBellyBulge / BellyDepth; region = centre-line strip picked on the zeroed mesh, ref A = navel; fingerprint PM/PV + navel; editor picker, UiDocs entry, 12 tests; full suite 730 pass). **Rule file** (`apply_belly_midline_v1.py`, backup `*.pre-belly-midline-v1.bak`; live identical to the simulation): region `Belly Midline` (zeroed |X| <= 1.5, Y 66-88, Z <= 0), `lower_belly_bulge`, `belly_depth`; Protruding = bulge >= 1.2 AND depth >= 17.6 (Protruding reads bulge >= 1.44 and depth >= 18.12; Flat on a deep torso bulge <= 0.22 (Hanna); Flat with a bulge depth <= 17.03 (CP Wench)); Very Protruding keeps sternum_to_belly >= 2.2 but now needs Protruding (33 slices lose it). BellyShape 1,332 Protruding -> Flat, 424 Flat -> Protruding; Build 766 slices change (Chubby -> Medium 216, Chubby+Curvy -> Curvy 153, Medium -> Chubby 118, Curvy -> Chubby+Curvy 114); judged Build 112 -> 111 (Z-O-E 29-31@100 loses Chubby). **Tooling:** `midline_ref.py` mirrors the C# algorithm (incl. the NavelFront centre-tube pick); `build_rules_eval` fills the two measurements from its output until the app re-measures.
+- **2026-11-15 (BellyShape)** -- User judged `belly_review2.txt` (21): v1's rule matched 9/21 (the old belly-past-sternum rule 15/21). The absolute belly_depth test was overfitted: shallow torsos with a paunch read Protruding (Z-O-E 29-31@100, CBBE Top Heavy 3BA@75, ousnius 0351@100, WP Chubby@100) and deep frames whose belly does not come forward of the chest read Flat (Big Queen@25, Svarri@100, XRange@50, Marissa@75). User calls: Nordic Curvy Athletic Anime 7B Max 3@0 is another odd shape (pulled-in lower belly, whole belly block forward, high navel) and protruding; Sonder's Risai@75 borderline, ok Flat; AmAkaviri@100 ok Protruding; Momma Body - Housewife@50 Very Protruding. **App:** `MidlineProfileMetric.BellyLead` (ref A's deformed Z minus the contour's most forward Z; ref A in the fingerprint; editor option 'Belly ahead of A'; tests; suite 732 pass). **Rule file** (`apply_belly_midline_v2.py`, backup `*.pre-belly-midline-v2.bak`; live identical to the simulation): measurement `belly_lead` (ref UpperSternumFront); Protruding = bulge >= 0.90 AND lead >= 4.67 (45/47; belly_depth kept, unused). vs v1: BellyShape 1,361 slices change (1,081 Flat -> Protruding), Build 803 (Medium -> Chubby 307, Curvy -> Chubby+Curvy 204); Protruding slices 2,188 (v1 1,333, original rule 2,274). Judged Build 112 -> 110 vs before the belly switch: (Domina Girl)@100 (bulge 0.95, lead 4.68) and (Aedric BlessTHICK)@75 (1.08, 4.74) now Chubby + Curvy; a lead cut of 4.76 would fix both with no belly read lost (CP WoodElves@100 Protruding at 4.79). `belly_trace.JUDGED` now holds all 47 belly reads; `midline_ref.py` mirrors BellyLead.
+- **2026-11-15 (BellyShape, v3)** -- User moved the belly_lead cut 4.67 -> 4.76 (`apply_belly_midline_v3.py`, backup `*.pre-belly-midline-v3.bak`): belly reads stay 45/47, judged Build 110 -> 112 ((Domina Girl)@100 and (Aedric BlessTHICK)@75 back to Curvy), 201 BellyShape and 139 Build slices change (Chubby -> Medium 79, Chubby+Curvy -> Curvy 39); Protruding on 1,987 slices. CP WoodElves@100 (Protruding, lead 4.79) now clears the cut by 0.03.
+- **2026-11-15 (Build review 4)** -- User judged `build_review4.txt` (25): 18/25 match the live rules (belly v3). **Proposal B dropped:** 7 of 8 b-loss rows read Athletic on wide hips (CP RedGaurd@100, Strong Redone 1 alt@50, puttputtnexus@50, Beautiful Babe@75, Avarice@0, Cania Body 93@75, Lazarus Warm Embrace@100); only The Tinraa Body@50 did not. **Misses:** (1) `Arms:Athletic` group 1/2 (`Arm_Bicep_Ratio >= 0.4264`, volume 280-380) over-calls Athletic on curvaceous@50 (0.4314), CustomPresetNordGravNarrower@100 (0.4275), Tinraa@50 (0.4266). The user wants the cut slightly higher, but over all judged reads in 0.4264-0.4316 Athletic and not-Athletic interleave (13 vs 8); the best cut (~0.4292) gains 1 read and still misses curvaceous; no cached measure or ab/arm slider separates the band cleanly. (2) `Build:Chubby` group 'Thick trunk + Protruding + no ab definition' over-calls Chubby on busty, wide-hipped, thick-thighed frames: CBBE Double Dibella (puffy)@100, Dreamgirl@75, Ramaniya@75, WitherCreed's Sweet@75 (read Curvy). On that route the Chubby reads (0_Fertility's Veil@100, Willendorf@25, Z-O-E 29-31@100, Vaermina's Hunger@0) have belly_lead 5.10-5.64 vs 4.77-5.28 for the Curvy reads. Open with the user.
+- **2026-11-15 (Build frames v6)** -- User: FitnessGoals@50, Lazarus Warm Embrace@100, kaosWarriorVCut@0, Innocent1@25, Avarice@0 and Cania Body 93@75 are fine non-athletic; proposed a BellyShape 'Slightly Protruding' value fitted on protruding but not Chubby bodies. **Applied** `apply_build_frames_v6.py` (backups `*.pre-build-frames-v6.bak` for the rule file and OBodySettings.json; live identical to the simulation): (1) Arms:Athletic `Arm_Bicep_Ratio` 0.4264 -> 0.4292 (Powerful / Thick keep 0.4264); (2) BellyShape:Protruding needs belly_lead >= 5.34; new 'Slightly Protruding' = bulge >= 0.90 AND lead >= 4.76 AND not Protruding (added to DescriptorDefinitions and TemplateDescriptors); Flat = neither; Very Protruding unchanged (needs the strong tier); (3) Chubby gains 'Thick trunk + Slightly Protruding + chest not Busty + undefined abs' (a curvy frame absorbs a mild belly; Willendorf@25). Judged Build 131 -> 138 of 163 (fixes CP pear@75, Tinraa@50, NordGravNarrower@100, Ramaniya@75, Double Dibella@100, WitherCreed's Sweet@75, Dreamgirl@75; none lost); belly reads 45/47 counting either tier. 858 BellyShape slices move Protruding -> Slightly Protruding (11 lose Very Protruding); Build 703 (Athletic+Medium -> Medium 238, Chubby+Curvy -> Curvy 205, Athletic+Curvy -> Curvy 85, Athletic+Slight -> Medium 70: Slight's toned-arm routes need Arms:Athletic). curvaceous@50 (read Slight) is now Medium. **Arms drifted** (was approved): add to the re-approval list.
+- **2026-11-15 (BellyShape, slight v2)** -- From Show Spread the user called ousnius - Random Preset 0903@50 Slightly Protruding (belly_lead 4.7588, just under 4.76). Applied `apply_belly_slight_v2.py` (backup `*.pre-belly-slight-v2.bak`): Slightly Protruding lead cut 4.76 -> 4.75; no judged read changes (138/163 Build, 45/47 belly); 16 slices change, 11 Medium -> Chubby. Lower cuts break reads (4.70: S4rMs' Eris Flask@50; 4.66: also CP pear@75, CurvyThick@25, HannaR@75).
+- **2026-11-15 (Build: Powerful spread)** -- From Show Spread the user called s4rMs' - Bacchusine Jugs@75 Chubby (not Powerful) and mara bimbofied@100 Exaggerated, perhaps Curvy (not Powerful). Both are Powerful via 'Arms:Thick AND BellyMorph:Muscular'. Simulated (not applied): (1) that route also needs ArmSize:Large -> fixes mara (vol 391) but breaks Nordic Curvy Athletic Anime 7B Max Final 1@100 (read Powerful; vol 394, bicep 0.4258 -- near-identical arms); 16 slices. (2) Chubby also from 'Thick trunk + Protruding + lower_belly_bulge >= 1.7, abs ignored, bicep not Very Pronounced' (needs a new leaf for the bulge) -> fixes Bacchusine (bulge 1.80, abs 74) but breaks ousnius 0920@50 (bulge 1.94, read pregnant-looking, not Chubby); 17 slices. Open with the user.
+- **2026-11-15 (Build: Powerful follow-up)** -- mara bimbofied@100 stays Powerful: the user sees a bigger bicep on Nordic Curvy Athletic Anime 7B Max Final 1@100 and suspected mara's biceps clip into the bust; confirmed offline (front view: mara's bust reaches past 83% of its upper-arm vertices, bust out to X 23.4 vs arm inner edge 14.8; Nordic 0%, CP Anime 23%, CP Kas 9%). s4rMs' - Bacchusine Jugs@75 (MuscleAbs 73.5, 'only a hint of ab definition'): raising the Chubby abs veto to MuscleAbs 75 breaks 4 reads (ClaudeTest_03_Band_HiVol2@100 44, Twilight Daedra@50 50, Jiro_Muscular@75 60, 0920@50 64); 80 breaks 6. Its twin 0920@50 (same belly) keeps a waistline (Waist Neutral, 15.8) where Bacchusine has none (Waist Flat, 19.6). Candidate, not applied: stackable BellyShape 'Paunch' = Protruding AND lower_belly_bulge >= 1.6, and Chubby += Thick trunk + Paunch + Waist Flat + bicep not Very Pronounced (abs ignored): fixes Bacchusine, no judged read lost, 5 slices (1.7: 1 slice).
+
+- **2026-10-28 (rule files restored)** -- The Patcher Dev `Body Type Rules` folder, `Settings\MeasurementCache` and
+  `Settings\Bak` were wiped on 2026-10-27, because the output folder had been pointed at the settings folder and a
+  patch run clears the output folder. Rebuilt from a dry-run copy of `CBBE 3BA.json` saved 2026-10-25 01:50, which
+  already held rename + v1-v5 + the user's breast-region edit + re-mirror + `apply_bustheight_fold` (BustHeight
+  `ddb6bee32c`, ExtremeShape `e0c5c75e13`). Then `apply_bustheight_lifted3`, v6, v7, v8, v9 were replayed through a
+  sandbox runner. Checkpoints matched exactly: BustHeight `0785dfd392`, ExtremeShape v6 `350b11cccc`, v7
+  `9bc5c19668`, and every other 3BA cell equals the machine state. `CBBE.json` = the 2026-10-23 pre-rename snapshot
+  + the rename script (ExtremeShape `9bf893b220`). **ExtremeShape is now `993f269737`, not `77f54ae28d`**: v8 gives
+  the new ShoulderWidth rule a random `uuid4` Id, and the scan hash includes rule Ids, so the conditions are the
+  same but the hash differs. Re-freeze when the user confirms. BellyMorph's 3 Slider-kind rules come back
+  when the app first loads the restored file (they migrate from `SliderRules` with new random Ids), so its
+  `d647e153f3` baseline also needs re-freezing. Check the cuts are still 40/70/195. The measurement cache is
+  gone and must be rebuilt (Match Presets) before any in-app classification check. The CBBE deferred Butt/Build
+  hashes in the machine state (`86db31ba8a` / `2313c31147`) were already stale before the loss.
+
+- **2026-10-27 (approved)** -- The user checked Thighs v9 in the app and signed it off. **`ExtremeShape` APPROVED**, hash
+  `77f54ae28d` frozen (8 rules). Next: Build (reads `ExtremeShape:Any`, which moved ~35 slices across v8/v9).
+
+- **2026-10-27 (v9)** -- User signed off every ExtremeShape part except Thighs. **`ExtremeShape` v9** (`apply_extremeshape_v9.py`,
+  backup `*.pre-extremeshape-v9.bak`): Thighs = v5 AND (`thigh_to_waist >= 1.133` OR thighs `>= 20`), 69/73, 62 slices.
+  Hash `77f54ae28d`, Draft until Thighs is signed off.
+
+- **2026-10-27 (v8)** -- **`ExtremeShape` v8** (`apply_extremeshape_v8.py`, backups `*.pre-extremeshape-v8.bak`): new rule
+  ShoulderWidth `shoulder_width < 22.1` (42/42, 19 slices), in `Any`; definition copied into the rule file. Hash
+  `6183b62d52`, Draft, 8 rules.
+
+- **2026-10-27 (v7)** -- **`ExtremeShape` v7** (`apply_extremeshape_v7.py`, backup `*.pre-extremeshape-v7.bak`): v6 failed its
+  held-out check (12/20); WaistPinch = `waist_to_hip < 0.37` (72/83, 39/43 on the latest two lists, 111 slices).
+  ShoulderWidth: 2 yes / 22 no, narrow-tail list pending. Hash `9bc5c19668`, Draft.
+
+- **2026-10-27 (v6)** -- **`ExtremeShape` v6** (`apply_extremeshape_v6.py`, backup `*.pre-extremeshape-v6.bak`): WaistPinch
+  = w/h `< 0.37` OR (w/h `< 0.4324` AND `thigh_thickness_to_hip < 0.476`), 61/63; new value `ShoulderWidth` (user, no rule).
+  Hash `350b11cccc`, Draft. Also: the first app save after the Auto-Annotation merge wrote `SliderName`/`SliderType` on
+  every condition and migrated BellyMorph's slider rules into 3 Slider-kind rules, which moved every hash;
+  `obody_scan.normalize_rule` now drops the empty slider fields, and all approved hashes match again. The 34 changed
+  `VertexIndex` values are BoundingBox/Region resolution caches (non-authoritative). BellyMorph now scans (3 rules,
+  `d647e153f3`, same 40/70/195 cuts as `D39b`) but is not yet in the machine-state block.
+
+- **2026-10-25 (BustHeight re-approved)** -- The user reviewed the re-fit classification and approved it. **`BustHeight` RE-APPROVED**, hash `0785dfd392` frozen. Considering renaming the value Lifted -> Perky (not done).
+
+- **2026-10-25 (BustHeight under review)** -- After Match Presets: cached `bust_apex_above_fold` matches the offline values; 91/104 judged. The user flagged CrystalMommy@100 (Spread: Typical max) as clearly Lifted -> Lifted group 3, ratio `< 0.95` AND fold `>= 2.6` (`apply_bustheight_lifted3.py`, backup `*.pre-bustheight-lifted3.bak`; 116 slices Typical -> Lifted). **`BustHeight` stays under review** (Revise): the user will check the classification in a separate session before re-finalizing. Current hash `0785dfd392`.
+
+- **2026-10-25 (BustHeight)** -- **`BustHeight` re-fit** after the breast-region edit (`apply_bustheight_fold.py`, backup `*.pre-bustheight-fold.bak`): new KV `BustFold` + measurement `bust_apex_above_fold` (apex height above the fold); Sagging big-bust cut 1.20 -> 1.35 plus two fold groups; Lifted gated on bust volume instead of projection. 91/104 judged offline (live 63/104). Needs Match Presets (new measurement), then the in-app check before re-approval. Hash `ddb6bee32c`, Revise.
+
 - **2026-10-24 (v5)** -- **`ExtremeShape` v5** (`apply_extremeshape_v5.py`, backup `*.pre-extremeshape-v5.bak`), after the approval review + second pass (verdicts merged into `obody_arm_tools/extremeshape_judged.json` / `_yes_tags.json`): **Thighs** -> `thigh_thickness >= 17.0 AND thigh_thickness_to_hip >= 0.5036` (the user: wide hips or a large powerful build carry thick thighs; 51/52, miss CP pear@100); **ChestLift** `chest_sag_ratio < 1.014` (was 1.0; the areola edit raised sag -- TooMuch4U@75 1.011 yes, Nordic Curvy 7B Final 2@0 1.016 no; 38/38; Golden Rounded@50 re-judged sagging). Chest 40/40, Butt 73/74 (CP Dibella@100: the user sees a sharp sag right behind the thigh, possibly caught by the angle), HipWidth 42/43. **WaistPinch is being re-judged from scratch**: the user's earlier WaistPinch verdicts anchored on the hips and are stale; the new frame is the waist against the armpit width, very wide hips being HipWidth's job (`extremeshape_waistpinch2_review.txt`, 23 rows incl. CP pear / CP Chungus / Molly / Flying-Dutchman). Hash `e0c5c75e13`, Draft. BustHeight re-review split into its own session.
 
 - **2026-10-24 (breast region)** -- **`L_Breast_Conservative` edited by the user** to drop 190 areola vertices that pushed `L_ChestFront` forward (CP Chungus@100 read as ChestLift); **`R_Breast_Conservative` re-mirrored** (`apply_breast_region_remirror.py`: 2,146 members each, R = exact mirror of L). Backups: rule file `*.pre-breast-region-edit.bak` / `*.pre-breast-remirror.bak`, the two regions + KVs in `Settings\Bak\07 - before breast region edit 2026-10-24\`, measurement cache `*.pre-breast-region-edit.bak`. Cache purged + rebuilt. 1,705 slices moved on chest_projection / chest_sag_vertical / chest_sag_ratio / sternum_to_chest. **Approved categories moved (no rule hash changed, so obody_scan shows no drift):** BustHeight 219 slices (Lifted->Typical 181, **Lifted->Sagging 18**, Typical->Sagging 15; annotated agreement 36/40 -> 35/40, JamesDogg's (Busty) EO@100 Lifted -> Sagging at sag 1.131 -> 1.281) -- **BustHeight needs re-review**; Shape 21 slices (none of 359 judged slices moved); BustSize 2 (annotations 29/31 unchanged). **App follow-up (unfiled):** the measurement cache did not notice the region edit and stayed stale until purged -- region edits should invalidate cached measurements that read the region.
@@ -2593,6 +2703,11 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
       "hash": "1a2a524462",
       "status": "approved"
     },
+    "BellyMorph": {
+      "count": 3,
+      "hash": "d647e153f3",
+      "status": "approved"
+    },
     "BellyShape": {
       "count": 2,
       "hash": "f989a4aeb5",
@@ -2610,7 +2725,7 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
     },
     "BustHeight": {
       "count": 3,
-      "hash": "0b2170926e",
+      "hash": "0785dfd392",
       "status": "approved"
     },
     "BustSize": {
@@ -2634,9 +2749,9 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
       "status": "approved"
     },
     "ExtremeShape": {
-      "count": 7,
-      "hash": "e0c5c75e13",
-      "status": "draft"
+      "count": 8,
+      "hash": "77f54ae28d",
+      "status": "approved"
     },
     "Shape": {
       "count": 10,
@@ -2672,3 +2787,90 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
 }
 ```
 <!-- OBODY-SCAN-STATE:END -->
+
+### 2026-11-15 -- Chubby veto by muscle cues (proposal, NOT applied)
+User: ClaudeTest_03@100 is Athletic from delts/triceps (Powerful acceptable), Jiro_Muscular@75 Powerful from bicep,
+0920@50 near-pregnant (thin waist) so a lower abs veto is fine there, Twilight Daedra@50 could read Chubby either way.
+Data agrees: ClaudeTest_03 is the only one with ShoulderMorph:Muscular; Jiro has BicepBulge:Very Pronounced; 0920 keeps
+Waist:Neutral. Twilight Daedra's lower bump comes from belly-fat sliders (BellyFrontDownFat/UpFat 75), not abs;
+trace in obody_arm_tools/belly_trace_chubby_veto.png. Left as Medium (Slightly Protruding, waist Neutral).
+Candidate D: Chubby += Thick trunk + Protruding + Waist:Flat + !BicepBulge:Very Pronounced + !ShoulderMorph:Muscular
+(abs ignored). Judged 138 -> 139 (fixes Bacchusine@75, no loss), 14 slices change. Candidate E = D on Paunch
+(bulge >= 1.6): 5 slices. The 9 slices D adds over E are in build_review5.txt (SandwichBody@75 family, My Natural
+Warrior@0/25, Fin Vahzah Slen@100, Bacchusine (BustyXX)@50); the user's verdicts there pick D or E.
+
+### 2026-11-15 -- Build review 5 verdicts (14 slices; recorded in scratchpad judged.py as "r5")
+Chubby: Ceres Cornucopia@100 (both), Demeter Dam Deluge@100 (both), My Natural Warrior@0, Innendo's My Natural Warrior 1@0.
+Not Chubby: Fin Vahzah Slen@100 (both) Curvy+Exaggerated; SandwichBody family@75 Athletic + Medium/Curvy (live misses
+Athletic); My Natural Warrior@25 Powerful; Bacchusine (BustyXX)@50 Curvy; s4rMs' Bacchusine@75 Curvy -- CONFLICTS with
+the earlier "Chubby, not Powerful" read of the same slice; asked the user.
+Best fit (sim, judged 142 -> 150 of 177, 25 slices change), NOT applied:
+  E  BellyShape Paunch (Protruding AND lower_belly_bulge >= 1.6); Chubby += Thick + Paunch + Waist:Flat + !BicepBulge:VP
+     + !ShoulderMorph:Muscular (abs ignored) -> Ceres/Demeter; also Bacchusine@75 (Chubby: matches the earlier read only)
+  B  Chubby += Thick + Protruding + Waist:Flat + !Chest:Busty + !BellyMorph:Muscular/Very Muscular + !BicepBulge:VP
+     + !ShoulderMorph:Muscular -> My Natural Warrior@0, Innendo@0 (Fin Vahzah kept out by its busty chest; MNW@25 by
+     its Muscular abs)
+  S4 Athletic += Arms:Powerful + BicepBulge:Pronounced + BellyMorph:Muscular + !Powerful + !Chubby -> SandwichBody
+     family; one judged loss: Kettle-Maiden Stormcloaks Nexus@50 (read Medium -> Athletic+Medium).
+
+### 2026-11-15 -- Bacchusine@75 = Chubby (user: the review 5 Curvy mark was a slip); calf signal
+With Bacchusine@75 Chubby, E + B (Chubby branches above) fit every review 5 Chubby read: judged 142 -> 149 of 177.
+User added R_Calf_Vol (RegionVolume, region R_Calf). Raw calf volume carries no muscle signal (corr with
+Athletic|Powerful reads 0.00; fat legs inflate it). Scaled by thigh thickness squared it does (corr 0.38):
+  Athletic += calf_vol / thigh_thickness^2 >= 4.80 on Arms Athletic/Thick/Powerful, !Powerful, !Chubby
+  -> fixes SandwichBody family@75 + Female Beauty Bodybuilder@0, breaks 3BA Alicia Athletic Body Preset@100 (Medium);
+     judged 149 -> 152, 50 slices change. Worklist build_review6.txt (18 gains, one per family; 5 controls).
+  Ungated: +5 -4 and 6000 slices change. Linear calf/thigh fits only the SandwichBody family (cut right under it).
+  App needs no code: two MeasurementRatio rows (calf/thigh, then that / thigh) -- ratios may read ratios.
+  Powerful: no calf signal on the Powerful misses (Cerys Smaller@25 ratio 4.30).
+Nothing applied.
+
+### 2026-11-15 -- Build review 6 verdicts + the user's Athletic decision order (proposal, NOT applied)
+Verdicts saved (scratchpad judged.py "r6"). Kettle-Maiden@50, GoddessBN@75/@100: Athletic either way. Alicia@50 and
+@100: Medium. Tinraa X Gorilla@25: Powerful (Athletic OK). SandwichBody: user sees large calves (front width); no
+other preset shows prominent calves, and R_Calf_Vol does not isolate it (Curly@100 5.27, Aran's@100 5.03 not Athletic).
+User's order: not Powerful -> arms look powerful -> abs very defined -> calves very prominent; each needs no
+disqualifying belly. Rule fit on top of the E+B Chubby branches (judged 155 -> 167 of 194, 88 slices change):
+  Athletic += Arms:Powerful AND (BellyMorph Muscular/Very Muscular OR BicepBulge Very Pronounced OR trunk not Thick)
+  (each with !Powerful !Chubby). Only break: [DevonixS] Fin Vahzah Slen@50 (Curvy+Exaggerated; via trunk Medium).
+  Adding !Build:Exaggerated to the new branches fixes it (168, 85 slices) but is a one-body fit.
+  sOap's@100 vs Fab to Fit@100: both Shape Pear, waist 17.7 vs 17.8 (the pinch does not measure); they split on
+  trunk Thick vs Medium, bicep Pronounced vs Very Pronounced, and belly (bulge 1.03/lead 4.74 vs 0.43/3.80).
+  Abs-only Athletic branch: Very Muscular abs adds nothing judged; Muscular + flat belly loses 7. Left out.
+  Calves: no branch (SandwichBody is caught by Powerful arms + Muscular abs).
+
+### 2026-11-15 -- Build frames v7 APPLIED (obody_arm_tools/apply_build_frames_v7.py)
+BellyShape Paunch (Protruding AND lower_belly_bulge >= 1.6; stackable; added to DescriptorDefinitions and
+OBodySettings TemplateDescriptors). Chubby +2 branches (paunch on a flat waist; protruding belly on a flat waist,
+non-busty chest, abs at most toned; both unless VP bicep or muscular delts). Female Athletic +4 branches (Powerful arms
+AND muscular/very muscular abs OR VP bicep OR trunk not thick; !Powerful !Chubby). Live Build matches the simulation on
+every cached slice; judged 167 of 194; Paunch on 697 slices. Backups *.pre-build-frames-v7.bak.
+Known misses kept: Fin Vahzah Slen@50 (gains Athletic), Tinraa X Gorilla@25 (Medium; Powerful/Athletic wanted).
+
+### 2026-11-16 -- BellyShape review 3 (18 reads; IN DISCUSSION, verdicts not final)
+Raw export: obody_arm_tools/belly_review3_verdicts.json; traces obody_arm_tools/belly_trace_review3.png.
+7 agree (Whole Lotta Rosie@75, BBA!@100, KoolCattt's BBW Body@100 [annotated @100, list had @50], Ellana@75, Nordic
+Goddess@100, LexiLove91@25, TopHeavy4@75). 11 disagree:
+  Protruding/Slightly boundary: rules call Protruding for 0514@25, (Chubby) Large@100, Motherlode Low@75, AM Chubby@50,
+  Z-O-E 31 push@100 (read Slightly) and My Ragged New 2@100 (read Flat); Andara improved@0 read Protruding, called
+  Flat (bulge 0.89 vs 0.90 cut). Two of these CONTRADICT earlier reads of identical bodies: Z-O-E 29-31@100 and
+  AmChubby@50 were read Protruding when the scale had no Slightly option. Full-chord sagitta (belly_trace) puts every
+  new Slightly/Flat read at 2.03-2.66 and every new Protruding read at >= 2.74 (TopHeavy4 4.04 is held Slightly by
+  its lead 5.00). Old Protruding reads in that band: Vaermina's Hunger, Nordic 7B Max 3, Ku Box Cleric Beast,
+  AmAkaviri, Z-O-E 29-31, CBBE Top Heavy, WP Chubby, FertilityGoddess+, AmChubby, Momma Settle 3, DASBACKSTEINHAUS,
+  CP WoodElves -- candidates for a re-read on the three-way scale.
+  Paunch: AwPregnant@25 and Dino_3BA_043_Chubby_2@0 read not Paunch -- both TrunkThickness:Pregnant (139 of 697
+  Paunch slices are Pregnant). VenusMamaPerky@75 (bulge 1.61) read no Paunch vs S4rMs' Iris@75 (1.51) read Paunch:
+  no single cut fits both. Paunch read on two Slightly bodies (AM Chubby@50, Z-O-E 31 push@100); rules require
+  Protruding (181 Slightly slices have bulge >= 1.6). Iris@75 read not Very Protruding (sternum_to_belly 2.23, cut 2.2).
+
+### 2026-11-16 -- Review 3 second look (user answers; still in discussion)
+VenusMamaPerky@75: faintest hint of a paunch, mostly one contiguous protrusion -> no Paunch. Iris@75: clear paunch
+below the navel, upper belly mild -> Paunch; Very Protruding either way. My Ragged New 2@100: the small lower bump
+reads as overdeveloped lower abs (Very Muscular, MuscleAbs 200), not fat -> Flat. Z-O-E 31 push@100 and AM Chubby@50:
+Paunch on a Slightly Protruding belly (fat pad). TopHeavy4@75: bust hides the belly -> exclude from Paunch fitting.
+Trace finding: a "crease" (how far the contour above the most-forward point dips behind the peak->top chord) is what
+separates Iris (bulge 1.51, crease 0.21) from VenusMamaPerky (1.61, 0.03). Candidate fitting all 17 usable reads:
+  Paunch = (Protruding or Slightly Protruding) AND !TrunkThickness:Pregnant AND
+           (lower_belly_bulge >= ~1.63 OR (lower_belly_bulge >= ~1.45 AND crease >= ~0.15))
+Needs two new MidlineProfile metrics in the app (full-chord sagitta for Protruding, crease for Paunch). Not built.
