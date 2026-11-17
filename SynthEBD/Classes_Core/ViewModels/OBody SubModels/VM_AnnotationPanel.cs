@@ -59,6 +59,13 @@ public class VM_AnnotationPanel : VM, IDropTarget
     private ExternalDescriptorSeedContext? _seedContext;
     private List<Entry> _ordered = new();
     private bool _suppressRebuild;
+    private readonly Func<string, BodySlideSetting?> _presetLookup;
+
+    /// <summary>Values measured by this Panel for slices the cache has none for, by measurement name, then
+    /// (preset, weight). Panel-only: never written to the profile's measurement cache, so they vanish
+    /// with the window.</summary>
+    private readonly Dictionary<string, Dictionary<(string PresetLabel, int Weight), float?>> _transientValues = new(StringComparer.Ordinal);
+    private System.Threading.CancellationTokenSource? _measureCts;
 
     /// <summary>One slice in display order with its value on the current metric.</summary>
     private sealed record Entry(VM_AnnotationQueueSlice Slice, double? Value);
@@ -78,6 +85,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
         _queue = queue;
         _profile = profile;
         _logger = logger;
+        _presetLookup = presetLookup;
         Category = category;
         Gender = gender;
         Title = $"Panel: {category} ({profile.Name}, {gender})";
@@ -124,16 +132,16 @@ public class VM_AnnotationPanel : VM, IDropTarget
         // any other metric re-sorts. Source / N always re-read the slices.
         this.WhenAnyValue(x => x.SelectedMetric)
             .Skip(1)
-            .Subscribe(_ =>
+            .Subscribe(__ =>
             {
                 if (IsFreeOrder) { UpdateSummary(); PageIndex = 0; BuildPage(); return; }
                 _valueMetric = SelectedMetric ?? "";
-                Rebuild();
+                _ = RebuildMeasuringMissingAsync();
             })
             .DisposeWith(this);
         this.WhenAnyValue(x => x.Source, x => x.EvenlySpacedCount)
             .Skip(1)
-            .Subscribe(_ => Rebuild())
+            .Subscribe(__ => _ = RebuildMeasuringMissingAsync())
             .DisposeWith(this);
         // A new page size keeps the first visible cell on screen rather than jumping to page 1.
         this.WhenAnyValue(x => x.CellsPerPage)
@@ -226,11 +234,19 @@ public class VM_AnnotationPanel : VM, IDropTarget
     /// <summary>True when the queue is a List (worklist) queue, which disables Evenly spaced: a worklist
     /// is already a deliberate sample.</summary>
     public bool IsListQueue { get; }
-    public bool CanChooseSource => !IsListQueue;
+    public bool CanChooseSource => !IsListQueue && !IsMeasuring;
+
+    /// <summary>True while the Panel measures slices the cache has no value for; the metric and source
+    /// pickers are disabled until it finishes and the sort lands.</summary>
+    public bool IsMeasuring { get; private set; }
+    public bool CanChangeSort => !IsMeasuring;
+
+    /// <summary>Progress / outcome of the Panel's own measuring ("Measuring X: 40 / 120..."), empty when idle.</summary>
+    public string MeasureStatus { get; private set; } = "";
 
     /// <summary>N for <see cref="AnnotationPanelSource.EvenlySpaced"/>.</summary>
     public int EvenlySpacedCount { get; set; } = AnnotationPanelLayout.DefaultEvenlySpacedCount;
-    public bool IsEvenlySpaced => Source == AnnotationPanelSource.EvenlySpaced;
+    public bool IsEvenlySpaced => Source == AnnotationPanelSource.EvenlySpaced && !IsMeasuring;
 
     public ObservableCollection<VM_AnnotationPanelCell> Cells { get; } = new();
 
@@ -254,11 +270,98 @@ public class VM_AnnotationPanel : VM, IDropTarget
     // ---------- slices ----------
 
     private double? ValueOf(VM_AnnotationQueueSlice slice)
-        => !string.IsNullOrEmpty(_valueMetric)
-           && slice.Row.MeasurementValues != null
-           && slice.Row.MeasurementValues.TryGetValue(_valueMetric, out var v) && v.HasValue
-            ? v.Value
+    {
+        if (string.IsNullOrEmpty(_valueMetric)) return null;
+        if (slice.Row.MeasurementValues != null
+            && slice.Row.MeasurementValues.TryGetValue(_valueMetric, out var v) && v.HasValue) return v.Value;
+        return _transientValues.TryGetValue(_valueMetric, out var measured)
+               && measured.TryGetValue((slice.Row.PresetLabel, slice.Row.Weight), out var t) && t.HasValue
+            ? t.Value
             : null;
+    }
+
+    /// <summary>The slices the current Source reads: the queue's, or its whole candidate population.</summary>
+    private List<VM_AnnotationQueueSlice> CurrentSlices()
+        => Source == AnnotationPanelSource.EvenlySpaced
+            ? _queue.BuildCandidatePopulation()
+            : _queue.Slices.ToList();
+
+    /// <summary>True when neither the cache nor this Panel holds a <paramref name="metric"/> value for the
+    /// slice. A cached null (the evaluator could not compute it there) counts as held: measuring again
+    /// would give the same null.</summary>
+    private bool LacksValue(VM_AnnotationQueueSlice slice, string metric)
+    {
+        var row = slice.Row;
+        if (_profile.MeasurementCache.TryGetValue((row.PresetLabel ?? "", row.Gender, row.Weight), out var entry)
+            && entry.Measurements.ContainsKey(metric)) return false;
+        return !(_transientValues.TryGetValue(metric, out var measured) && measured.ContainsKey((row.PresetLabel ?? "", row.Weight)));
+    }
+
+    /// <summary>
+    /// Sorts by the current metric, first measuring -- headless, with a transient status line -- the Panel's slices the
+    /// cache has no value for (a disabled measurement, or one added since the last scan). Only the slices
+    /// the current Source reads are measured, never the whole preset list, and the values stay in this
+    /// Panel (<see cref="_transientValues"/>): the cache and its file are not touched. When nothing is
+    /// missing, or measuring is impossible, this is a plain <see cref="Rebuild"/>.
+    /// </summary>
+    private async System.Threading.Tasks.Task RebuildMeasuringMissingAsync()
+    {
+        if (_suppressRebuild || IsMeasuring) return;
+        string metric = _valueMetric;
+        try
+        {
+            if (string.IsNullOrEmpty(metric) || IsFreeOrder) { Rebuild(); return; }
+
+            // Representative rows only (alias members share the sliders), once per (preset, weight).
+            var targets = CurrentSlices()
+                .Where(s => LacksValue(s, metric))
+                .GroupBy(s => (s.Row.PresetLabel ?? "", s.Row.Weight))
+                .Select(g => g.First())
+                .Select(s => (Slice: s, Preset: _presetLookup(s.Row.PresetLabel ?? "")))
+                .Where(x => x.Preset != null)
+                .ToList();
+            if (targets.Count == 0) { Rebuild(); return; }
+
+            IsMeasuring = true;
+            MeasureStatus = $"Measuring {metric} on {targets.Count} slice(s)...";
+            _measureCts = new System.Threading.CancellationTokenSource();
+            var progress = new Progress<int>(n => { if (IsMeasuring) MeasureStatus = $"Measuring {metric}: {n} / {targets.Count}..."; });
+            var rows = targets.Select(t => (t.Preset!, t.Slice.Row.Gender, t.Slice.Row.Weight)).ToList();
+            var values = await _editor.MeasureTransientAsync(_profile, metric, rows, progress, _measureCts.Token);
+            if (_measureCts.IsCancellationRequested) return; // closed mid-measure
+
+            if (values == null)
+            {
+                MeasureStatus = $"Could not measure {metric} (see log) -- slices without a value sort last.";
+            }
+            else
+            {
+                if (!_transientValues.TryGetValue(metric, out var store))
+                    _transientValues[metric] = store = new Dictionary<(string, int), float?>();
+                for (int i = 0; i < targets.Count; i++)
+                    store[(targets[i].Slice.Row.PresetLabel ?? "", targets[i].Slice.Row.Weight)] = values[i];
+                // The status line is only a "working" indicator: clear it once the values land.
+                MeasureStatus = "";
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError("Annotation Panel: measuring '" + metric + "' failed: " + ExceptionLogger.GetExceptionStack(ex));
+            MeasureStatus = $"Measuring {metric} failed (see log).";
+        }
+        finally
+        {
+            bool closed = _measureCts?.IsCancellationRequested == true;
+            _measureCts?.Dispose();
+            _measureCts = null;
+            if (IsMeasuring)
+            {
+                IsMeasuring = false;
+                // The user may not change the metric while measuring, but sort by whatever is current.
+                if (!closed && !IsFreeOrder) Rebuild();
+            }
+        }
+    }
 
     /// <summary>Re-reads the slice list from the queue for the current Source / N / metric, re-sorts,
     /// and returns to the first page.</summary>
@@ -272,9 +375,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
             finally { _suppressRebuild = false; }
         }
 
-        var slices = Source == AnnotationPanelSource.EvenlySpaced
-            ? _queue.BuildCandidatePopulation()
-            : _queue.Slices.ToList();
+        var slices = CurrentSlices();
         var samples = slices.Select(s => new PanelSample(s.Row.PresetLabel, s.Row.Weight, ValueOf(s))).ToList();
 
         IReadOnlyList<int> order;
@@ -697,6 +798,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
 
     public override void Dispose()
     {
+        _measureCts?.Cancel();
         _queue.PropertyChanged -= HandleQueuePropertyChanged;
         _editor.PresetHiddenAndDisabled -= OnPresetHiddenAndDisabled;
         _renderer.Dispose();

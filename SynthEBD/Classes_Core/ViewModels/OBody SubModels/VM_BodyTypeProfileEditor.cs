@@ -5138,6 +5138,74 @@ public class VM_BodyTypeProfileEditor : VM
         }
         return viewer.GetCurrentShapeVertexCounts().Count > 0;
     }
+
+    /// <summary>
+    /// Measures one measurement on just <paramref name="rows"/>, headless (no viewer drive), for a window
+    /// that needs values the cache lacks -- the annotation Panel sorting by a measurement that is disabled
+    /// or was added since the last scan. <b>Transient:</b> nothing is written to the profile's measurement
+    /// cache (in memory or on disk); the caller keeps the values for as long as it needs them.
+    ///
+    /// <para>The measurement is evaluated even when disabled: it is enabled on a private copy of the
+    /// profile model (a ratio's operands then become active with it). Regions are baked once per weight
+    /// on the UI thread, as the Match Presets scan does.</para>
+    ///
+    /// <para>Returns one value per row, in order (null where the evaluator could not compute it), or null
+    /// overall when no measurement was possible (no preview NPC, no headless deformer, cancelled, or an
+    /// evaluator error -- logged). Must be called on the UI thread.</para>
+    /// </summary>
+    internal async System.Threading.Tasks.Task<float?[]?> MeasureTransientAsync(
+        VM_BodyTypeProfile profile, string measurementName,
+        IReadOnlyList<(BodySlideSetting Preset, Gender Gender, int Weight)> rows,
+        IProgress<int>? progress, System.Threading.CancellationToken ct)
+    {
+        if (profile == null || string.IsNullOrEmpty(measurementName) || rows == null || rows.Count == 0) return null;
+        var viewer = CharacterViewer;
+        if (viewer == null) return null;
+        if (!await EnsurePreviewNpcLoadedAsync(rows[0].Gender, ct)) return null;
+        if (ct.IsCancellationRequested) return null;
+
+        // Private copy: enabling the requested measurement must not touch the live profile.
+        var model = JSONhandler<BodyTypeProfile>.CloneViaJSON(profile.DumpToModel());
+        var def = model.Measurements?.FirstOrDefault(m => m != null && string.Equals(m.Name, measurementName, StringComparison.Ordinal));
+        if (def == null) return null;
+        def.Enabled = true;
+
+        var scan = HeadlessMeasurementScan.TryCreate(viewer, model, rows.Select(r => r.Preset));
+        if (scan == null)
+        {
+            _logger?.LogMessage($"Transient measurement of '{measurementName}': headless measurement unavailable for the current scene "
+                + "(no deformable shape the profile references, scene mid-rebuild, or BodySlide disabled).");
+            return null;
+        }
+
+        Dictionary<int, Dictionary<string, RegionVolumeEvaluator.ResolvedRegion>>? regionsByWeight = null;
+        if (BodySlideMeasurementEvaluator.NeedsResolvedRegions(model))
+        {
+            regionsByWeight = new();
+            foreach (int w in rows.Select(r => r.Weight).Distinct())
+            {
+                if (ct.IsCancellationRequested) return null;
+                if (viewer.GetCurrentShapeVertexCounts().Count == 0) return null; // viewer unloaded mid-prep
+                regionsByWeight[w] = RegionVolumeEvaluator.ResolveRegions(
+                    model.Regions,
+                    shape => viewer.BodyShape().GetZeroedShapePositions(shape, w),
+                    shape => viewer.GetShapeIndices(shape),
+                    logMisses: msg => _logger?.LogMessage($"{msg} (transient measurement @ weight {w})"));
+            }
+        }
+
+        var allow = new HashSet<string>(StringComparer.Ordinal) { measurementName };
+        var scanRows = rows.Select(r => new HeadlessMeasurementScan.Row(r.Preset, r.Gender, r.Weight, allow)).ToList();
+        Exception? error = null;
+        var results = await System.Threading.Tasks.Task.Run(() => scan.Run(scanRows, regionsByWeight, ct, progress, out error));
+        if (error != null)
+        {
+            _logger?.LogError($"Transient measurement of '{measurementName}' failed: " + ExceptionLogger.GetExceptionStack(error));
+        }
+        if (ct.IsCancellationRequested) return null;
+
+        return results.Select(r => r != null && r.Measurements.TryGetValue(measurementName, out var v) ? (float?)v : null).ToArray();
+    }
 }
 
 /// <summary>

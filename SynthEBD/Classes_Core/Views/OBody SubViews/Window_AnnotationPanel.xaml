@@ -184,6 +184,7 @@
                       DisplayMemberPath="Display"
                       SelectedValuePath="Name"
                       SelectedValue="{Binding SelectedMetric}"
+                      IsEnabled="{Binding CanChangeSort}"
                       local:DocTooltip.Key="AnnotationPanel.Metric"/>
             <CheckBox Content="Back view" IsChecked="{Binding ShowBack}"
                       VerticalAlignment="Center" Margin="0,0,14,0"
@@ -234,6 +235,8 @@
             <Button Content="Copy Verdicts" Command="{Binding CopyVerdictsCommand}" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
                     local:DocTooltip.Key="AnnotationPanel.CopyVerdicts"/>
             <TextBlock Text="{Binding CopyStatus}" VerticalAlignment="Center" Margin="0,0,14,0"
+                       Foreground="{DynamicResource SecondaryForeground}"/>
+            <TextBlock Text="{Binding MeasureStatus}" FontStyle="Italic" VerticalAlignment="Center" Margin="0,0,14,0"
                        Foreground="{DynamicResource SecondaryForeground}"/>
             <TextBlock Text="{Binding RenderStatus}" FontStyle="Italic" VerticalAlignment="Center"
                        Foreground="{DynamicResource SecondaryForeground}"/>
