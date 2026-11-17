@@ -265,7 +265,7 @@ public class VM_BodyTypeProfileEditor : VM
                     _ = RefreshPreviewAsync();
                     break;
                 case nameof(PresetFilterText):
-                    RebuildFilteredPresets();
+                    RebuildFilteredPresets(applyPresetWeightToken: true);
                     break;
                 case nameof(SelectedPreset):
                     Sliders.OnEditorPresetChanged();
@@ -1365,10 +1365,13 @@ public class VM_BodyTypeProfileEditor : VM
         RebuildFilteredPresets();
     }
 
-    private void RebuildFilteredPresets()
+    private void RebuildFilteredPresets(bool applyPresetWeightToken = false)
     {
         FilteredPresets.Clear();
         string filter = PresetFilterText?.Trim() ?? "";
+        // A pasted "{preset}@{weight}" filters on the name part; see the selection step below.
+        bool isToken = PresetWeightToken.TryParse(filter, out string tokenName, out int tokenWeight);
+        if (isToken) filter = tokenName;
         bool hasFilter = filter.Length > 0;
 
         // Body-type gate: only show presets whose SliderGroup matches the profile's
@@ -1389,6 +1392,20 @@ public class VM_BodyTypeProfileEditor : VM
                 && ph.Label.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 FilteredPresets.Add(ph!);
+            }
+        }
+
+        // Full-name match on a pasted "{preset}@{weight}": load that slice immediately. The
+        // weight is applied only when the Weight combo offers it, so the combo never shows
+        // blank against an off-list value; otherwise the current weight is kept.
+        if (isToken && applyPresetWeightToken && !IsScanning)
+        {
+            var exact = FilteredPresets.FirstOrDefault(p => string.Equals(p.Label, tokenName, StringComparison.Ordinal))
+                ?? FilteredPresets.FirstOrDefault(p => string.Equals(p.Label, tokenName, StringComparison.OrdinalIgnoreCase));
+            if (exact != null)
+            {
+                if (AvailableWeights.Contains(tokenWeight)) PreviewWeight = tokenWeight;
+                SelectedPreset = exact;
             }
         }
     }

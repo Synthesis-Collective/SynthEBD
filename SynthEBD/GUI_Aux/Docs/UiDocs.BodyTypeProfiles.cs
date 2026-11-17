@@ -56,9 +56,9 @@ public static partial class UiDocs
             motivation: "The editor snapshots the preset list rather than live-tracking the BodySlides menu, so a manual refresh is needed after changes there.");
 
         Add("BodyTypeProfiles.PresetFilter",
-            layperson: "Type part of a preset name to shrink the Preset dropdown to matching entries.",
-            technical: "PresetFilterText drives FilteredPresets, a substring-matched view of AvailablePresets on each preset's Label, re-filtered on every keystroke.",
-            motivation: "Installations easily reach hundreds of presets; substring filtering beats scrolling a raw dropdown.");
+            layperson: "Type part of a preset name to shrink the Preset dropdown to matching entries. Paste name@weight (as Copy with weight produces, e.g. MyPreset@25) to load that preset at that weight right away.",
+            technical: "PresetFilterText drives FilteredPresets, a substring-matched view of AvailablePresets on each preset's Label, re-filtered on every keystroke. Text of the form {name}@{0-100} (split on the last '@') filters on the name; when the name equals a listed preset's Label (case-insensitive, exact case preferred) that preset is selected and, if the Weight dropdown offers the weight, PreviewWeight is set to it.",
+            motivation: "Installations easily reach hundreds of presets; substring filtering beats scrolling a raw dropdown. The name@weight paste turns a worklist entry into a one-step jump to the exact slice.");
 
         Add("BodyTypeProfiles.PreviewNpcOverride",
             layperson: "Pick a specific NPC to model the preview body. Leave it blank to use the automatic stand-in chosen for the current weight.",
