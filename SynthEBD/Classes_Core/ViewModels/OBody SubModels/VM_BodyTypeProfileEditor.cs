@@ -1051,8 +1051,73 @@ public class VM_BodyTypeProfileEditor : VM
         if (string.IsNullOrWhiteSpace(bodyType)) return;
         // Make sure the body type has an active rule file for the profile to live in.
         _oBodyVM()?.MiscUI?.EnsureRuleFileForBodyType(bodyType);
-        ReplaceProfileForBodyType(bodyType, new BodyTypeProfile { Name = bodyType, BodyTypeName = bodyType });
+        var created = new BodyTypeProfile { Name = bodyType, BodyTypeName = bodyType };
+        // No body loaded yet: the profile's first scan captures the anchors instead.
+        if (CharacterViewer is { } viewer) created.BaseMeshAnchors = CaptureBaseMeshAnchors(viewer, created);
+        ReplaceProfileForBodyType(bodyType, created);
         _logger?.LogMessage("BodyTypeProfileEditor: created a measurement profile for body type '" + bodyType + "'.");
+    }
+
+    /// <summary>How a scan should continue after <see cref="ValidateBaseMeshForScan"/>.</summary>
+    internal enum BaseMeshScanDecision
+    {
+        /// <summary>The loaded body is the profile's reference body (or just became its first one).</summary>
+        Proceed,
+        /// <summary>The user accepted a different body: the cache was emptied, so every slice needs measuring.</summary>
+        ProceedCacheCleared,
+        /// <summary>The user declined to scan this body.</summary>
+        Cancelled,
+    }
+
+    /// <summary>Hidden reference points for the body currently loaded in <paramref name="viewer"/>.</summary>
+    private static List<BaseMeshAnchor> CaptureBaseMeshAnchors(VM_CharacterViewer viewer, BodyTypeProfile profileModel)
+    {
+        var body = viewer.BodyShape();
+        var shape = BaseMeshAnchorCheck.ChooseShape(viewer.GetCurrentShapeVertexCounts(), profileModel,
+            name => body.GetZeroedShapePositions(name, 0) != null);
+        return BaseMeshAnchorCheck.Capture(shape, body.GetZeroedShapePositions);
+    }
+
+    /// <summary>Runs before a scan measures anything: confirms the loaded body is the one this profile's cached
+    /// measurements were taken on. A profile with no anchors yet adopts the loaded body. On a mismatch the user
+    /// either cancels or accepts the new body, which replaces the anchors and discards the cache, because values
+    /// measured on two different bodies cannot be compared.</summary>
+    internal BaseMeshScanDecision ValidateBaseMeshForScan(VM_BodyTypeProfile profile, VM_CharacterViewer viewer, BodyTypeProfile profileModel)
+    {
+        var loaded = CaptureBaseMeshAnchors(viewer, profileModel);
+        if (loaded.Count == 0) return BaseMeshScanDecision.Proceed; // no deformable body to compare
+
+        if (profile.BaseMeshAnchors.Count == 0)
+        {
+            profile.BaseMeshAnchors = loaded;
+            _logger?.LogMessage($"BodyTypeProfile scan: captured base mesh reference points for '{profile.Name}' from shape '{loaded[0].ShapeName}'.");
+            return BaseMeshScanDecision.Proceed;
+        }
+
+        var check = BaseMeshAnchorCheck.Compare(profile.BaseMeshAnchors, viewer.BodyShape().GetZeroedShapePositions);
+        if (check.Matches) return BaseMeshScanDecision.Proceed;
+
+        _logger?.LogMessage($"BodyTypeProfile scan: base mesh mismatch for '{profile.Name}': {check.MovedCount} of {check.CheckedCount} "
+            + $"reference points moved (largest offset {check.MaxOffset:F3}).");
+        bool accept = MessageWindow.DisplayNotificationYesNo(
+            "Different Body Detected",
+            $"The body loaded for '{profile.Name}' does not match the body this profile was scanned on: "
+            + $"{check.MovedCount} of {check.CheckedCount} reference points moved, by up to {check.MaxOffset:F2} units."
+            + Environment.NewLine + Environment.NewLine
+            + "This usually means the Zeroed Sliders body is not winning the file conflict in your mod manager."
+            + Environment.NewLine + Environment.NewLine
+            + "Yes: use this body from now on. All cached measurements for this profile are discarded and measured again on it."
+            + Environment.NewLine + Environment.NewLine
+            + "No: cancel the scan so you can fix the conflict.");
+        if (!accept) return BaseMeshScanDecision.Cancelled;
+
+        profile.BaseMeshAnchors = loaded;
+        profile.MeasurementCache.Clear();
+        profile.LoadedBodyMeshHash = "";
+        profile.MeasurementCacheStale = true;
+        profile.ClearMeasurementCacheBaseline();
+        _logger?.LogMessage($"BodyTypeProfile scan: accepted a new base mesh for '{profile.Name}'; its measurement cache was cleared.");
+        return BaseMeshScanDecision.ProceedCacheCleared;
     }
 
     private void RemoveSelectedProfile()
@@ -2068,6 +2133,29 @@ public class VM_BodyTypeProfileEditor : VM
                         partialMeasurementsTotal = 0;
                     }
                 }
+            }
+
+            // The viewer now holds the body every row below would be measured on.
+            var baseMeshDecision = ValidateBaseMeshForScan(profile, viewer, profileModel);
+            if (baseMeshDecision == BaseMeshScanDecision.Cancelled)
+            {
+                ScanStatus = "Scan cancelled: the loaded body does not match this profile's reference body.";
+                return;
+            }
+            if (baseMeshDecision == BaseMeshScanDecision.ProceedCacheCleared)
+            {
+                missing.Clear();
+                foreach (var (ph, gender) in targets)
+                {
+                    foreach (int weight in weightSlots)
+                    {
+                        if (InScope(ph.AssociatedModel.Label ?? "", gender, weight))
+                            missing.Add((ph, gender, weight, null));
+                    }
+                }
+                reused = 0;
+                partialEntries = 0;
+                partialMeasurementsTotal = 0;
             }
 
             // Region-volume prep. MeasurementKind.RegionVolume integrates a body region's volume
@@ -5236,6 +5324,9 @@ public sealed class ExternalDescriptorSeedContext
 public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTarget
 {
     private readonly BodyTypeProfile _source;
+
+    /// <summary>Hidden reference points of the body this profile is scanned on; no UI binds to these.</summary>
+    internal List<BaseMeshAnchor> BaseMeshAnchors { get; set; } = new();
     private readonly VM_BodyTypeProfileEditor _parent;
 
     public VM_BodyTypeProfile(BodyTypeProfile source, VM_BodyTypeProfileEditor parent)
@@ -5246,6 +5337,7 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
         Id = _source.Id;
         Name = _source.Name ?? "";
         BodyTypeName = _source.BodyTypeName ?? "";
+        BaseMeshAnchors = _source.BaseMeshAnchors?.Where(a => a != null).ToList() ?? new List<BaseMeshAnchor>();
 
         FingerprintVertexCount = _source.Fingerprint?.VertexCount ?? 0;
         FingerprintShapeCounts = _source.Fingerprint?.ShapeVertexCounts != null
@@ -11015,6 +11107,7 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
                 ShapeVertexCounts = ParseShapeCounts(FingerprintShapeCounts),
                 SampleIndices = _source.Fingerprint?.SampleIndices ?? new List<int>(),
             },
+            BaseMeshAnchors = BaseMeshAnchors.ToList(),
             KeyVertices = KeyVertices.Select(k => k.DumpToModel()).ToList(),
             Regions = Regions.Select(r => r.DumpToModel()).ToList(),
             Measurements = Measurements.Select(m => m.DumpToModel()).ToList(),

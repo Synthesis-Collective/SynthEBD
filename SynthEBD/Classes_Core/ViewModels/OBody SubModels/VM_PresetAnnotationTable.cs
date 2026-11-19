@@ -244,6 +244,25 @@ public class VM_PresetAnnotationTable : VM
                 }
             }
 
+            var baseMeshDecision = _editor.ValidateBaseMeshForScan(profile, viewer, profileModel);
+            if (baseMeshDecision == VM_BodyTypeProfileEditor.BaseMeshScanDecision.Cancelled)
+            {
+                ScanStatus = "Scan cancelled: the loaded body does not match this profile's reference body.";
+                return;
+            }
+            if (baseMeshDecision == VM_BodyTypeProfileEditor.BaseMeshScanDecision.ProceedCacheCleared)
+            {
+                missing.Clear();
+                foreach (var (ph, gender) in targets)
+                {
+                    foreach (int weight in weightSlots)
+                    {
+                        missing.Add((ph, gender, Math.Clamp(weight, 0, 100)));
+                    }
+                }
+                reused = 0;
+            }
+
             int done = 0;
             int staleSkipped = 0; // rows whose preset never reached the viewer; left uncached
 

@@ -41,6 +41,13 @@ public class BodyTypeProfile
     public TopologyFingerprint Fingerprint { get; set; } = new();
 
     /// <summary>
+    /// Hidden reference points on the body this profile is scanned on. Never shown in the UI: captured when the
+    /// profile is created (or by its first scan), compared before each scan by <see cref="BaseMeshAnchorCheck"/>,
+    /// and replaced only when the user accepts a different body.
+    /// </summary>
+    public List<BaseMeshAnchor> BaseMeshAnchors { get; set; } = new();
+
+    /// <summary>
     /// Named vertex handles keyed into the body mesh. Indices are stable across presets that
     /// share topology, so authoring once and re-using is correct.
     /// </summary>
