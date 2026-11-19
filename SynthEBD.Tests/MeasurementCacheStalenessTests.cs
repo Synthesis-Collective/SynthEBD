@@ -108,4 +108,47 @@ public class MeasurementCacheStalenessTests
         Current_(skipped).Should().BeTrue("the hidden preset's entry can't be refreshed by a scan, so it isn't judged");
         Current_(null).Should().BeFalse("un-hiding it brings the incomplete entry back under judgement");
     }
+
+    // --- scanTargets: presets outside the profile's body type (or gone from the menu) are never
+    // rescanned either, so their leftover entries must not be judged. ---
+
+    [Fact]
+    public void EntriesSubjectToScan_TargetSet_JudgesOnlyTargetPresetsForThatGender()
+    {
+        var targets = new HashSet<(string, Gender)> { ("Visible", Gender.Female), ("Hidden", Gender.Male) };
+
+        MeasurementCacheStore.EntriesSubjectToScan(Cache(), null, targets)
+            .Should().BeEquivalentTo(new[] { "visible-0", "visible-100", "hidden-male-0" },
+                "an entry is judged only when its preset (label + gender) is one the scan measures");
+    }
+
+    [Fact]
+    public void EntriesSubjectToScan_SkipSetStillApplies_WithATargetSet()
+    {
+        var targets = new HashSet<(string, Gender)> { ("Visible", Gender.Female), ("Hidden", Gender.Female) };
+        var skipped = new HashSet<(string, Gender)> { ("Hidden", Gender.Female) };
+
+        MeasurementCacheStore.EntriesSubjectToScan(Cache(), skipped, targets)
+            .Should().BeEquivalentTo(new[] { "visible-0", "visible-100" });
+    }
+
+    [Fact]
+    public void LeftoverEntryOfANonTargetPreset_DoesNotMakeTheCacheStale()
+    {
+        // A preset name now held by a file of another body type: the scan no longer measures it, so its
+        // old entry still lacks a measurement added since. Judging only scan targets, the cache is current.
+        var cache = new Dictionary<(string PresetLabel, Gender Gender, int Weight), (Dictionary<string, float?> V, Dictionary<string, string> F)>
+        {
+            [("Target", Gender.Female, 0)] = (new() { ["d1"] = 1f, ["d2"] = 2f }, new() { ["d1"] = "fpA", ["d2"] = "fpB" }),
+            [("OtherBody", Gender.Female, 0)] = (new() { ["d1"] = 1f }, new() { ["d1"] = "fpA" }),
+        };
+        var targets = new HashSet<(string, Gender)> { ("Target", Gender.Female) };
+
+        bool Current_(IReadOnlySet<(string, Gender)>? t) =>
+            MeasurementCacheStore.EntriesSubjectToScan(cache, null, t)
+                .All(e => MeasurementCacheStore.EntryHasAllCurrentMeasurements(Current, e.V, e.F));
+
+        Current_(targets).Should().BeTrue("no scan can refresh a non-target preset's entry, so it isn't judged");
+        Current_(null).Should().BeFalse("without a target set every entry is judged, as before");
+    }
 }

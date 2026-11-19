@@ -1700,15 +1700,11 @@ public class VM_BodyTypeProfileEditor : VM
             var targets = new List<(VM_BodySlidePlaceHolder ph, Gender gender)>();
             foreach (var ph in menu.BodySlidesMale)
             {
-                if (ph?.AssociatedModel == null || ph.IsHiddenAndDisabled) continue;
-                if (bodyType.Length > 0 && !string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)) continue;
-                targets.Add((ph, Gender.Male));
+                if (IsScanTarget(ph, bodyType)) targets.Add((ph, Gender.Male));
             }
             foreach (var ph in menu.BodySlidesFemale)
             {
-                if (ph?.AssociatedModel == null || ph.IsHiddenAndDisabled) continue;
-                if (bodyType.Length > 0 && !string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)) continue;
-                targets.Add((ph, Gender.Female));
+                if (IsScanTarget(ph, bodyType)) targets.Add((ph, Gender.Female));
             }
 
             // Scoped scan: keep only the presets the scope names; the weight filter is applied where the
@@ -4835,8 +4831,7 @@ public class VM_BodyTypeProfileEditor : VM
         {
             foreach (var ph in source)
             {
-                if (ph?.AssociatedModel == null || ph.IsHiddenAndDisabled) continue;
-                if (bodyType.Length > 0 && !string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!IsScanTarget(ph, bodyType)) continue;
                 var label = ph.AssociatedModel.Label ?? "";
                 if (!byLabel.TryGetValue(label, out var list)) byLabel[label] = list = new();
                 list.Add((label, gender));
@@ -5091,6 +5086,32 @@ public class VM_BodyTypeProfileEditor : VM
     /// case its entry is incomplete and the cache reads stale again until a scan fills it.</summary>
     internal HashSet<(string Label, Gender Gender)> GetExcludedPresetKeys()
         => GetBodySlidesMenu()?.GetHiddenAndDisabledPresetKeys() ?? new HashSet<(string, Gender)>();
+
+    /// <summary>True when a profile scan for <paramref name="bodyType"/> measures this preset: it is not
+    /// hidden-and-disabled, and its SliderGroup matches the body type (any preset when the body type is
+    /// blank). The one predicate behind the scan's target list, the worklist slice resolver and the
+    /// cache staleness checks, so that a scan can always clear what the checks report.</summary>
+    internal static bool IsScanTarget(VM_BodySlidePlaceHolder? ph, string bodyType)
+        => ph?.AssociatedModel != null
+           && !ph.IsHiddenAndDisabled
+           && (bodyType.Length == 0
+               || string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>(Label, gender) of every preset a scan of a profile with <paramref name="bodyTypeName"/>
+    /// measures (see <see cref="IsScanTarget"/>). Null when the BodySlides menu is unavailable or holds
+    /// no presets yet: the staleness checks then judge every entry rather than none.</summary>
+    internal HashSet<(string Label, Gender Gender)>? GetScanTargetPresetKeys(string? bodyTypeName)
+    {
+        var menu = GetBodySlidesMenu();
+        if (menu == null || (menu.BodySlidesMale.Count == 0 && menu.BodySlidesFemale.Count == 0)) return null;
+        var bodyType = bodyTypeName?.Trim() ?? "";
+        var keys = new HashSet<(string, Gender)>();
+        foreach (var ph in menu.BodySlidesMale)
+            if (IsScanTarget(ph, bodyType)) keys.Add((ph.AssociatedModel.Label ?? "", Gender.Male));
+        foreach (var ph in menu.BodySlidesFemale)
+            if (IsScanTarget(ph, bodyType)) keys.Add((ph.AssociatedModel.Label ?? "", Gender.Female));
+        return keys;
+    }
 
     /// <summary>Assembles everything the classifier's external-descriptor seeding needs for one
     /// derive operation (see <see cref="BodySlideMeasurementEvaluator.CollectExternalDescriptors"/>).
@@ -11543,10 +11564,15 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
         else ClearMeasurementCacheBaseline();
     }
 
-    /// <summary>Cache entries the staleness checks judge: all but the hidden-and-disabled presets', which
-    /// the scan skips — see <see cref="MeasurementCacheStore.EntriesSubjectToScan"/>.</summary>
+    /// <summary>Cache entries the staleness checks judge: those of presets a scan of this profile actually
+    /// measures. Hidden-and-disabled presets, and presets outside this profile's body type (or no longer
+    /// in the BodySlides menu at all), are left out, since no scan would ever refresh them — see
+    /// <see cref="MeasurementCacheStore.EntriesSubjectToScan"/>.</summary>
     private IEnumerable<MeasurementCacheEntry> EntriesSubjectToScan()
-        => MeasurementCacheStore.EntriesSubjectToScan(MeasurementCache, _parent?.GetExcludedPresetKeys());
+        => MeasurementCacheStore.EntriesSubjectToScan(
+            MeasurementCache,
+            _parent?.GetExcludedPresetKeys(),
+            _parent?.GetScanTargetPresetKeys(BodyTypeName));
 
     /// <summary>True when every scanned cache entry already holds every currently-defined measurement keyed
     /// under a fingerprint matching the current definition (vertex + measurement defs). Walks the

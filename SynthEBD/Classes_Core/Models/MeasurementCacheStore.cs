@@ -516,14 +516,22 @@ public static class MeasurementCacheStore
     /// never refreshed, so after a measurement edit it stays missing that measurement for good; judging
     /// it would flag the whole cache "not yet scanned" in a way no re-scan can clear. Un-skipping a
     /// preset brings its entry back under judgement, where it then reads stale until a scan fills it.
-    /// A null set skips nothing.</summary>
+    /// A null set skips nothing.
+    /// <para><paramref name="scanTargets"/>, when non-null, further limits the verdict to the presets the
+    /// scan actually measures (label + gender, every weight). An entry whose preset left the profile's
+    /// body type, or was removed or renamed, is never refreshed either, so it must not be judged.
+    /// Example: two preset files share the default name "CustomPreset", one per body type, and the other
+    /// one now holds the name. A null set restricts nothing.</para></summary>
     public static IEnumerable<TEntry> EntriesSubjectToScan<TEntry>(
         IEnumerable<KeyValuePair<(string PresetLabel, Gender Gender, int Weight), TEntry>> cache,
-        IReadOnlySet<(string Label, Gender Gender)>? skippedPresets)
+        IReadOnlySet<(string Label, Gender Gender)>? skippedPresets,
+        IReadOnlySet<(string Label, Gender Gender)>? scanTargets = null)
     {
         foreach (var kv in cache)
         {
-            if (skippedPresets != null && skippedPresets.Contains((kv.Key.PresetLabel, kv.Key.Gender))) continue;
+            var preset = (kv.Key.PresetLabel, kv.Key.Gender);
+            if (skippedPresets != null && skippedPresets.Contains(preset)) continue;
+            if (scanTargets != null && !scanTargets.Contains(preset)) continue;
             yield return kv.Value;
         }
     }
