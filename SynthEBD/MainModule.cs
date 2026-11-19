@@ -174,6 +174,8 @@ public class MainModule : Autofac.Module
         // sourcePath argument isn't bound until the standalone bootstrap
         // completes. The lambdas resolve on first viewer construction, by
         // which time the environment is fully wired.
+        builder.RegisterType<BodyNifSourceLocator>().AsSelf().SingleInstance();
+        builder.RegisterBuildCallback(c => BodyShapeViewerExtension.ConfigureBodySource(() => c.Resolve<BodyNifSourceLocator>()));
         builder.RegisterType<SynthEbdOsdLoader>().AsSelf().SingleInstance();
         builder.RegisterBuildCallback(c => SynthEbdViewerHostStateRegistry.Configure(
             () => c.Resolve<SynthEbdOsdLoader>(),

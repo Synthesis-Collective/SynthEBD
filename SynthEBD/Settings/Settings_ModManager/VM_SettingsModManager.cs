@@ -41,6 +41,7 @@ public class VM_SettingsModManager : VM
 
         this.WhenAnyValue(x => x.ModManagerType).Subscribe(x =>
         {
+            SynthEBD.BodyShapeViewer.BodyShapeViewerExtension.BodySourceEnabled = x != ModManager.None;
             UpdateDisplayedVM();
             UpdateFilePathLimit();
             UpdatePatcherSettings();

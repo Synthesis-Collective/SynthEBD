@@ -51,6 +51,28 @@ public sealed class BodyShapeViewerExtension : VM
         _logGateFactory = logGate;
     }
 
+    private static Func<BodyNifSourceLocator>? _bodySourceLocatorFactory;
+
+    /// <summary>Supplies the lookup behind <see cref="BodySourceText"/>. Without it the readout stays at "Unknown".</summary>
+    public static void ConfigureBodySource(Func<BodyNifSourceLocator> locator) => _bodySourceLocatorFactory = locator;
+
+    private static bool _bodySourceEnabled;
+
+    /// <summary>Raised when a static property changes; WPF bindings to static properties listen for this event.</summary>
+    public static event EventHandler<System.ComponentModel.PropertyChangedEventArgs>? StaticPropertyChanged;
+
+    /// <summary>True while mod manager integration is on, which is what shows the body mesh source in every viewer.</summary>
+    public static bool BodySourceEnabled
+    {
+        get => _bodySourceEnabled;
+        set
+        {
+            if (_bodySourceEnabled == value) return;
+            _bodySourceEnabled = value;
+            StaticPropertyChanged?.Invoke(null, new System.ComponentModel.PropertyChangedEventArgs(nameof(BodySourceEnabled)));
+        }
+    }
+
     /// <summary>The extension attached to <paramref name="viewer"/>, attaching one from the
     /// <see cref="Configure"/>d services if there is none yet.</summary>
     public static BodyShapeViewerExtension For(VM_CharacterViewer viewer)
@@ -103,6 +125,7 @@ public sealed class BodyShapeViewerExtension : VM
 
         _viewer.ShapesDeformed += OnShapesDeformed;
         _viewer.SceneCleared += OnSceneCleared;
+        _viewer.SceneCommitted += RefreshBodySource;
         _viewer.GlContextReset += OnGlContextReset;
         // ClassifierControlsAvailable reads the viewer's RenderingUnavailable, which Fody can't see
         // from this class, so forward that one change by hand.
@@ -395,6 +418,38 @@ public sealed class BodyShapeViewerExtension : VM
         _cachedBodyTri = null;
         _bodyTriProbeAbandoned = false;
         BodyTriMissing = false;
+        SetBodySource(null);
+    }
+
+    /// <summary>The mod supplying the loaded body mesh, or "Unknown".</summary>
+    public string BodySourceText { get; private set; } = BodyNifSourceLocator.UnknownLabel;
+
+    /// <summary>The files compared and every mod holding an identical copy, or why the source is unknown.</summary>
+    public string BodySourceDetail { get; private set; } = BodyNifSourceLocator.NoBodyLoadedDetail;
+
+    private int _bodySourceRequest;
+
+    private void SetBodySource(BodyNifSourceInfo? source)
+    {
+        _bodySourceRequest++;
+        BodySourceText = source?.Text ?? BodyNifSourceLocator.UnknownLabel;
+        BodySourceDetail = source?.Detail ?? BodyNifSourceLocator.NoBodyLoadedDetail;
+    }
+
+    /// <summary>Looks up the committed scene's body mesh. A newer scene supersedes a lookup still running.</summary>
+    private async void RefreshBodySource()
+    {
+        if (_bodySourceLocatorFactory == null) return;
+        int request = ++_bodySourceRequest;
+        try
+        {
+            var source = await _bodySourceLocatorFactory().LocateAsync(_viewer.CurrentBodyNifDiskPath);
+            if (request == _bodySourceRequest) SetBodySource(source);
+        }
+        catch (Exception ex)
+        {
+            LogVerbose("CharacterViewer: body mesh source lookup failed: " + ex.Message);
+        }
     }
 
     /// <summary>Viewer hook: the GL context died and the scene with it. Same reset as
