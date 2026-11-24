@@ -2295,6 +2295,26 @@ public class VM_BodyTypeProfileEditor : VM
             // (HeadlessMeasurementScan). The live path below is kept for watching the scan: it applies each
             // preset to the viewer, so the body visibly changes as rows are measured. If the viewer can't
             // supply a headless deformer, fall back to the live path.
+            //
+            // A scene rebuild in flight (e.g. the preview NPC the editor started loading when the menu
+            // opened) makes the viewer refuse a headless deformer until it commits, even though the
+            // previous scene's shapes still count as "loaded". That is transient, so wait for it rather
+            // than falling back: the fallback is for conditions that won't clear on their own. Skipped
+            // in the software fallback, where the GL scene never commits.
+            if (!WatchScanLive && !viewer.CanDeformShapes && !viewer.RenderingUnavailable)
+            {
+                ScanStatus = "Waiting for the viewer to finish loading...";
+                int readyTicks = 0;
+                while (!viewer.CanDeformShapes && readyTicks++ < 200 && !ct.IsCancellationRequested)
+                {
+                    await System.Threading.Tasks.Task.Delay(50);
+                }
+                if (ct.IsCancellationRequested)
+                {
+                    ScanStatus = "Scan cancelled before it started.";
+                    return;
+                }
+            }
             HeadlessMeasurementScan? headlessScan = WatchScanLive
                 ? null
                 : HeadlessMeasurementScan.TryCreate(viewer, profileModel, missing.Select(m => m.ph.AssociatedModel));
@@ -13369,6 +13389,7 @@ public class VM_MeasurementDefinition : VM
         new ProfileMetricOption(MidlineProfileMetric.BellyLead, "Belly ahead of A"),
         new ProfileMetricOption(MidlineProfileMetric.BellySagitta, "Whole belly bulge"),
         new ProfileMetricOption(MidlineProfileMetric.BellyCrease, "Crease above the belly"),
+        new ProfileMetricOption(MidlineProfileMetric.LowerBellySignedBulge, "Lower belly bulge (signed)"),
     };
 
     public IReadOnlyList<ProfileMetricOption> ProfileMetricOptionsList => ProfileMetricOptions;
