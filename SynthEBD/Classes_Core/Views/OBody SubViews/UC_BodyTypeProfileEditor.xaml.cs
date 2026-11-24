@@ -62,7 +62,12 @@ public partial class UC_BodyTypeProfileEditor : UserControl
         var target = e.OriginalSource as FrameworkElement;
         // Walk up to the nearest control that names what the user aimed at.
         DependencyObject? d = e.OriginalSource as DependencyObject;
-        while (d != null && d is not Control) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        // OriginalSource can be a ContentElement (a Run or Hyperlink inside a TextBlock), which
+        // VisualTreeHelper rejects with an exception; step those up the logical tree instead.
+        while (d != null && d is not Control)
+            d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
         string what = (d?.GetType().Name ?? target?.GetType().Name ?? "?")
             + " on " + (target?.DataContext?.GetType().Name ?? "-");
         UiPerfTrace.MeasureUntilIdle("Click " + what);
