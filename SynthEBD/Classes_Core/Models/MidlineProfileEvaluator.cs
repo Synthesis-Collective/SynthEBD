@@ -27,6 +27,8 @@ namespace SynthEBD;
 /// <see cref="MidlineProfileMetric.BellySagitta"/> = how far the contour comes forward past the chord between its first
 /// and last points (the whole belly). <see cref="MidlineProfileMetric.BellyCrease"/> = how far the contour dips back
 /// behind the chord from its most forward point to its last point (the step above a lower-belly pad).
+/// <see cref="MidlineProfileMetric.LowerBellySignedBulge"/> = the lower-belly bulge with its sign kept: negative when
+/// the front caves in behind the mons-to-navel chord further than it comes forward past it.
 ///
 /// Mirrors the offline <c>obody_arm_tools/belly_trace.py</c>, which validated both metrics against the user's
 /// BellyShape reads. No application dependencies, so it is unit-testable in isolation.
@@ -106,9 +108,27 @@ public static class MidlineProfileEvaluator
         return true;
     }
 
+    /// <summary><see cref="TryComputeLowerBellyBulge"/> with its sign kept: the forward distance past the same chord
+    /// when the contour comes out further than it caves in behind it, otherwise minus the distance it caves in. Zero
+    /// for a contour lying on the chord. Unlike the bulge (never negative, so a caved-in front still reads a small
+    /// positive wobble) this tells a lower belly that comes forward from one that falls back. False when fewer than
+    /// two points lie at or below the navel.</summary>
+    public static bool TryComputeLowerBellySignedBulge(IReadOnlyList<(float Y, float Z)> contour, float navelY, out float value)
+    {
+        value = 0f;
+        int last = -1;
+        for (int i = 0; i < contour.Count && contour[i].Y <= navelY; i++) last = i;
+        if (last < 1) return false;
+        float forward = MaxPastChord(contour, 0, last, forward: true);
+        float back = MaxPastChord(contour, 0, last, forward: false);
+        value = forward >= back ? forward : -back;
+        return true;
+    }
+
     /// <summary>True for the metrics that read key vertex A (the navel's height, or the reference point's depth).</summary>
     public static bool ReadsReferencePoint(MidlineProfileMetric metric) =>
-        metric is MidlineProfileMetric.LowerBellyBulge or MidlineProfileMetric.BellyLead;
+        metric is MidlineProfileMetric.LowerBellyBulge or MidlineProfileMetric.LowerBellySignedBulge
+            or MidlineProfileMetric.BellyLead;
 
     /// <summary>How far the contour comes forward past the chord between its first and last points (mons to sternum
     /// base): the bulge of the whole belly. False for fewer than three points.</summary>

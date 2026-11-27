@@ -925,7 +925,8 @@ public static class BodySlideMeasurementEvaluator
     /// <summary>
     /// Evaluates a <see cref="MeasurementKind.MidlineProfile"/> measurement (<see cref="MidlineProfileEvaluator"/>).
     /// The baked region for <see cref="MeasurementDefinition.RegionRefName"/> is the centre-line strip; it names the
-    /// shape whose deformed positions are read. <see cref="MidlineProfileMetric.LowerBellyBulge"/> and
+    /// shape whose deformed positions are read. <see cref="MidlineProfileMetric.LowerBellyBulge"/>,
+    /// <see cref="MidlineProfileMetric.LowerBellySignedBulge"/> and
     /// <see cref="MidlineProfileMetric.BellyLead"/> also resolve key vertex A (<see cref="MeasurementDefinition.VertexRefNames"/>[0]):
     /// the navel's height, or the reference point's depth (the other metrics read no key vertex). Failure reasons: MalformedDefinition (no region, or no ref A
     /// where one is read), MissingRegion (region not baked), MissingKeyVertex (ref A doesn't resolve), RegionNotResolved
@@ -973,6 +974,7 @@ public static class BodySlideMeasurementEvaluator
         bool ok = def.ProfileMetric switch
         {
             MidlineProfileMetric.LowerBellyBulge => MidlineProfileEvaluator.TryComputeLowerBellyBulge(contour, refPoint.Y, out value),
+            MidlineProfileMetric.LowerBellySignedBulge => MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(contour, refPoint.Y, out value),
             MidlineProfileMetric.BellyLead => MidlineProfileEvaluator.TryComputeBellyLead(contour, refPoint.Z, out value),
             MidlineProfileMetric.BellySagitta => MidlineProfileEvaluator.TryComputeBellySagitta(contour, out value),
             MidlineProfileMetric.BellyCrease => MidlineProfileEvaluator.TryComputeBellyCrease(contour, out value),

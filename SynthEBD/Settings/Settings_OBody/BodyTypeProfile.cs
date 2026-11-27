@@ -555,7 +555,8 @@ public enum MeasurementKind
     /// (<see cref="MidlineProfileEvaluator"/>). Reads <see cref="MeasurementDefinition.RegionRefName"/> = a thin
     /// centre-line strip of the front skin, selected on the sliders-0 mesh so the same skin is read on every preset
     /// (a min-Z trace of the plain centre line would follow cleavage once a bust closes over it), and one
-    /// <see cref="MeasurementDefinition.VertexRefNames"/> entry: the navel for <see cref="MidlineProfileMetric.LowerBellyBulge"/>,
+    /// <see cref="MeasurementDefinition.VertexRefNames"/> entry: the navel for <see cref="MidlineProfileMetric.LowerBellyBulge"/>
+    /// and <see cref="MidlineProfileMetric.LowerBellySignedBulge"/>,
     /// the reference point for <see cref="MidlineProfileMetric.BellyLead"/> (none for <see cref="MidlineProfileMetric.BellyDepth"/>,
     /// <see cref="MidlineProfileMetric.BellySagitta"/> or <see cref="MidlineProfileMetric.BellyCrease"/>).
     /// <see cref="MeasurementDefinition.ProfileMetric"/> picks what is read.</summary>
@@ -581,6 +582,11 @@ public enum MidlineProfileMetric
     /// <summary>How far (raw units) the contour dips back behind the straight line from its most forward point to the
     /// strip's top: the step above a lower-belly pad, near zero when the belly is one smooth bulge.</summary>
     BellyCrease = 4,
+    /// <summary>The <see cref="LowerBellyBulge"/> reading with its sign kept (raw units): how far the contour comes
+    /// forward past the straight line from the strip's bottom (the mons) to the navel's height, or, when it caves in
+    /// behind that line further than it comes out, how far it caves in, as a negative number. Above zero means there is
+    /// a lower belly at all.</summary>
+    LowerBellySignedBulge = 5,
 }
 
 /// <summary>What a <see cref="MeasurementKind.TorsoTrace"/> measurement reads from the torso trace.</summary>

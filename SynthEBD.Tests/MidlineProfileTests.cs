@@ -206,6 +206,63 @@ public class MidlineProfileTests
         MidlineProfileEvaluator.ReadsReferencePoint(MidlineProfileMetric.BellyLead).Should().BeTrue();
     }
 
+    // ---------- signed lower-belly bulge ----------
+
+    [Fact]
+    public void LowerBellySignedBulge_ForwardBulge_MatchesTheBulge()
+    {
+        var (region, pos) = Strip();
+        var c = MidlineProfileEvaluator.BuildContour(region, pos)!;
+        MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(c, navelY: 10f, out var v).Should().BeTrue();
+        v.Should().BeApproximately(3f, 1e-5f, "the front comes forward 3 past the chord and never falls behind it");
+    }
+
+    [Fact]
+    public void LowerBellySignedBulge_CavedInFront_IsNegative_WhileTheBulgeIsZero()
+    {
+        var (region, pos) = Strip();
+        for (int y = 0; y <= 20; y++) pos[y] = new Vector3(0, y, -10f - FrontZ(y)); // mirror the bulge about Z -5: a hollow
+        var c = MidlineProfileEvaluator.BuildContour(region, pos)!;
+        MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(c, 10f, out var signed).Should().BeTrue();
+        signed.Should().BeApproximately(-3f, 1e-5f, "the front falls 3 behind the mons-to-navel chord");
+        MidlineProfileEvaluator.TryComputeLowerBellyBulge(c, 10f, out var bulge).Should().BeTrue();
+        bulge.Should().Be(0f, "the unsigned bulge cannot go below zero");
+    }
+
+    [Fact]
+    public void LowerBellySignedBulge_TakesTheLargerDeviation()
+    {
+        // chord from (0, -5) to (8, -5): 1 forward at Y 2, 2 behind at Y 6
+        var contour = new List<(float, float)> { (0f, -5f), (2f, -6f), (4f, -5f), (6f, -3f), (8f, -5f), (12f, -5f) };
+        MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(contour, navelY: 8f, out var v).Should().BeTrue();
+        v.Should().BeApproximately(-2f, 1e-5f);
+        var tie = new List<(float, float)> { (0f, -5f), (2f, -7f), (4f, -5f), (6f, -3f), (8f, -5f) };
+        MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(tie, 8f, out var t).Should().BeTrue();
+        t.Should().BeApproximately(2f, 1e-5f, "a tie reads as forward");
+    }
+
+    [Fact]
+    public void LowerBellySignedBulge_FlatStrip_IsZero_AndALowNavelFails()
+    {
+        var (region, pos) = Strip();
+        var c = MidlineProfileEvaluator.BuildContour(region, pos)!;
+        MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(c, navelY: 1f, out _).Should().BeFalse();
+        for (int i = 0; i < region.MemberVertexIndices.Length; i++) pos[i] = new Vector3(0, pos[i].Y, -5f);
+        c = MidlineProfileEvaluator.BuildContour(region, pos)!;
+        MidlineProfileEvaluator.TryComputeLowerBellySignedBulge(c, 10f, out var v).Should().BeTrue();
+        v.Should().Be(0f);
+    }
+
+    [Fact]
+    public void Dispatch_SignedBulge_ReadsTheNavel()
+    {
+        MidlineProfileEvaluator.ReadsReferencePoint(MidlineProfileMetric.LowerBellySignedBulge).Should().BeTrue();
+        Evaluate(MidlineProfileMetric.LowerBellySignedBulge, "Navel", out var v, out _).Should().BeTrue();
+        v.Should().BeApproximately(3f, 1e-5f);
+        Evaluate(MidlineProfileMetric.LowerBellySignedBulge, "Nope", out _, out var reason).Should().BeFalse();
+        reason.Should().Be(BodySlideMeasurementEvaluator.MeasurementFailureReason.MissingKeyVertex);
+    }
+
     // ---------- model helpers, fingerprint, editor row ----------
 
     [Fact]
