@@ -35,9 +35,20 @@ where each change is `{Category, Old, New, Count, Slices[]}`. This is the corpus
 A category that got no value is absent from `Labels`. `UnevaluableCategories` lists categories whose rules need
 a measurement that isn't cached; they get nothing, not even their default.
 
-Slices are skipped (`Skipped[].Reason`) when the preset is no longer installed or its sliders changed since it
-was measured. Run the CLI where SynthEBD sees the same presets the cache was measured from (the same mod
-manager profile); run elsewhere, most slices are skipped. Re-scan before fitting if many are skipped.
+### Run it through the mod manager
+
+SynthEBD only sees the files the user's mod manager shows it. The BodySlide presets and the Zeroed Sliders body
+are usually installed as mods, so **`measure` and `evaluate` must be started through the mod manager**, the
+same way the user starts SynthEBD: in Mod Organizer 2, as an executable added to MO2 and run with the same
+profile. Started from a plain terminal, the CLI can't see those files. It then skips most presets, or measures
+them on whatever body sits in the game folder, which is the wrong shape. That error is silent, and every rule
+fitted to those numbers is wrong. Ask the user how they launch SynthEBD if it isn't clear.
+
+- MO2 runs one instance at a time, so close any other MO2 instance before launching through it.
+- The warning sign is `Skipped[].Reason`. Thousands of "preset not installed" means the CLI ran outside the
+  mod manager. "Preset sliders changed since it was measured" means the presets differ from the ones the cache
+  was measured from: another mod manager profile, or presets edited since. Re-scan before fitting if many
+  slices are skipped.
 
 `lint --json` prints `{ErrorCount, WarningCount, InfoCount, Findings[]}`, each finding
 `{Code, Severity, Subject, Message}`. Act on `Code` and `Subject`, not on the wording of `Message`.
