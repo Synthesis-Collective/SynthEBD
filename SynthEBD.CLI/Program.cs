@@ -17,6 +17,9 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // UTF-8 (no BOM) even when redirected: otherwise .NET writes the console's OEM code page, and preset
+        // names with non-ASCII characters turn the JSON on stdout into invalid UTF-8.
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         var resultWriter = Console.Out;
         Console.SetOut(Console.Error);
 
@@ -42,10 +45,11 @@ internal static class Program
         int exitCode = 2;
         bool verbCompleted = false;
 
-        // The ui-screenshot verb shows the real MainWindow, which needs the GUI's full resource set;
+        // The ui-screenshot and measure verbs show the real MainWindow, which needs the GUI's full resource set;
         // that set only resolves correctly when loaded through a XAML-defined Application
         // (UiHarnessApp.xaml). All other verbs run headless on a bare Application.
-        Application app = options.Verb == CliVerb.UiScreenshot ? new UiHarnessApp() : new Application();
+        // measure hosts the same window (its scan needs the character viewer's GL surface).
+        Application app = options.Verb is CliVerb.UiScreenshot or CliVerb.Measure ? new UiHarnessApp() : new Application();
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         // ReactiveUI 20+ no longer self-initializes on assembly load; SynthEBD's object graph resolves
@@ -91,6 +95,9 @@ internal static class Program
                     CliVerb.ArchiveList => await PackageVerb.RunListAsync(options, resultWriter),
                     CliVerb.ArchiveExtract => await PackageVerb.RunExtractAsync(options, resultWriter),
                     CliVerb.UiScreenshot => await UiScreenshotVerb.RunAsync(options, resultWriter),
+                    CliVerb.Measure => await MeasureVerb.RunAsync(options, resultWriter),
+                    CliVerb.Evaluate => await EvaluateVerb.RunAsync(options, resultWriter),
+                    CliVerb.Lint => await LintVerb.RunAsync(options, resultWriter),
                     _ => throw new InvalidOperationException("Unhandled verb: " + options.Verb),
                 };
             }

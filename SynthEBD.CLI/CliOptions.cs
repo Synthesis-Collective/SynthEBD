@@ -16,6 +16,9 @@ public enum CliVerb
     ArchiveExtract,
     VerifyInstall,
     UiScreenshot,
+    Measure,
+    Evaluate,
+    Lint,
 }
 
 /// <summary>How the draft verb disposes of duplicate (byte-identical) textures.</summary>
@@ -183,6 +186,26 @@ public class CliOptions
     /// --expand-expanders so content inside expanders is addressable.</summary>
     public string? ScrollTo { get; private set; }
 
+    /// <summary>Body type for measure / evaluate / lint (e.g. "CBBE 3BA"); selects its active rule file when
+    /// <see cref="RuleFile"/> is not given, and disambiguates a rule-file name shared by several body types.</summary>
+    public string? BodyType { get; private set; }
+
+    /// <summary>Rule file for measure / evaluate / lint: a path to a .json file, or the file name or display name of a
+    /// file in the instance's Body Type Rules folder. Null = the body type's active file.</summary>
+    public string? RuleFile { get; private set; }
+
+    /// <summary>evaluate: compare with a second rule file (<see cref="AgainstFile"/>, or the active file when no
+    /// value follows --against).</summary>
+    public bool CompareAgainst { get; private set; }
+    public string? AgainstFile { get; private set; }
+
+    /// <summary>evaluate: read the measurement cache of this rule file instead of the evaluated file's own.</summary>
+    public string? CacheFrom { get; private set; }
+
+    /// <summary>evaluate: apply the presets' Manual annotations the way the patcher does, instead of classifying by
+    /// rules alone.</summary>
+    public bool RespectManual { get; private set; }
+
     public const string UsageText = @"SynthEBD.CLI - headless tooling for SynthEBD config authoring
 
 USAGE:
@@ -207,6 +230,16 @@ VERBS:
   ui-screenshot    Show the real SynthEBD main window against the real settings/environment, flip
                through every navigation menu, and capture a PNG of each (automated visual QA).
                Never writes settings back to disk.
+  measure      Fill or refresh a body type's measurement cache the way the Auto-Annotation editor's
+               Match Presets scan does (it runs that scan, in an off-screen window that hosts the real
+               character viewer). Writes only the cache file. Reports slices measured and time taken.
+  evaluate     Classify every cached measurement slice with a body-type rule file through the app's own
+               rule engine and print each slice's labels; with --against, print only the slices whose
+               labels differ between two rule files, grouped by category old -> new. Read-only.
+  lint         QC checks on a body-type rule file: dangling references, routes that can never match,
+               conditions on disabled measurements, repeated/implied conditions and repeated routes,
+               measurements/key vertices/regions no rule reads, Left/Right names on the wrong side.
+               Read-only.
   help         Show this help.
 
 WORKING-FOLDER LAYOUT (scan/draft):
@@ -305,9 +338,23 @@ UI-SCREENSHOT OPTIONS:
                            so below-the-fold controls on long settings pages land in the shot.
                            Applied after --expand-expanders.
 
+BODY TYPE RULE OPTIONS (measure / evaluate / lint):
+  --body-type <name>       Body type, e.g. ""CBBE 3BA"". Without --rule-file, its active rule file
+                           (the one the OBody Misc menu selects) is used.
+  --rule-file <file>       Rule file: a path to a .json file, or the file name / display name of a
+                           file in the Body Type Rules folder.
+  --against [<file>]       evaluate: compare with this rule file (default: the active file of the rule
+                           file's body type) on the same cached measurements.
+  --cache-from <file>      evaluate: read this rule file's measurement cache instead of the evaluated
+                           file's own (a Duplicate keeps the original's cache already).
+  --respect-manual         evaluate: apply the presets' Manual annotations as the patcher does. Default:
+                           classify by rules alone.
+
 EXIT CODES:
-  0  success / all configs valid / every simulated NPC received assignments
-  1  validation errors found / at least one simulated NPC received no assignments
+  0  success / all configs valid / every simulated NPC received assignments / no label differences /
+     no lint errors / every slice measured
+  1  validation errors found / at least one simulated NPC received no assignments / labels differ /
+     lint errors found / some slices failed to measure
   2  fatal error (bad arguments, environment/settings failed to load, config/NPC not found)";
 
     /// <summary>Parses the raw command line, throwing <see cref="CliArgumentException"/> on malformed input.</summary>
@@ -331,6 +378,9 @@ EXIT CODES:
             "archive-list" => CliVerb.ArchiveList,
             "archive-extract" => CliVerb.ArchiveExtract,
             "ui-screenshot" => CliVerb.UiScreenshot,
+            "measure" => CliVerb.Measure,
+            "evaluate" => CliVerb.Evaluate,
+            "lint" => CliVerb.Lint,
             "help" or "--help" or "-h" or "-?" or "/?" => CliVerb.Help,
             _ => throw new CliArgumentException("Unknown verb: " + args[0]),
         };
@@ -500,6 +550,26 @@ EXIT CODES:
                 case "--select-tab":
                     options.SelectTabs.Add(TakeValue(args, ref i, flag));
                     break;
+                case "--body-type":
+                    options.BodyType = TakeValue(args, ref i, flag);
+                    break;
+                case "--rule-file":
+                    options.RuleFile = TakeValue(args, ref i, flag);
+                    break;
+                case "--against":
+                    options.CompareAgainst = true;
+                    // The value is optional: a following flag (or nothing) means "the active file".
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                    {
+                        options.AgainstFile = args[++i];
+                    }
+                    break;
+                case "--cache-from":
+                    options.CacheFrom = TakeValue(args, ref i, flag);
+                    break;
+                case "--respect-manual":
+                    options.RespectManual = true;
+                    break;
                 default:
                     throw new CliArgumentException("Unknown option: " + flag);
             }
@@ -532,6 +602,15 @@ EXIT CODES:
         if (options.Verb == CliVerb.UiScreenshot && options.OutPath == null)
         {
             throw new CliArgumentException("ui-screenshot requires --out <dir>");
+        }
+        if (options.Verb is CliVerb.Measure or CliVerb.Evaluate or CliVerb.Lint
+            && options.RuleFile == null && options.BodyType == null)
+        {
+            throw new CliArgumentException(args[0].ToLowerInvariant() + " requires --rule-file or --body-type");
+        }
+        if (options.Verb != CliVerb.Evaluate && (options.CompareAgainst || options.CacheFrom != null || options.RespectManual))
+        {
+            throw new CliArgumentException("--against, --cache-from and --respect-manual apply only to evaluate");
         }
         if (options.Verb == CliVerb.Draft)
         {

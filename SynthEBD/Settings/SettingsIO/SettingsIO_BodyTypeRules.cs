@@ -38,41 +38,50 @@ public class SettingsIO_BodyTypeRules
 
         foreach (var path in Directory.GetFiles(directory, "*.json").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
-            string text;
-            try
-            {
-                text = File.ReadAllText(path);
-            }
-            catch (Exception ex)
-            {
-                logger?.LogError("Body Type Rules: could not read " + path + ": " + ex.Message);
-                continue;
-            }
-
-            var ruleSet = JSONhandler<BodyTypeRuleSet>.Deserialize(text, out bool ok, out string error);
-            if (!ok || ruleSet == null)
-            {
-                logger?.LogError("Body Type Rules: could not parse " + path + ": " + error);
-                continue;
-            }
-            if (string.IsNullOrWhiteSpace(ruleSet.BodyTypeName))
-            {
-                logger?.LogError("Body Type Rules: " + path + " has no BodyTypeName and was ignored.");
-                continue;
-            }
-
-            ruleSet.FilePath = path;
-            if (string.IsNullOrWhiteSpace(ruleSet.Name)) ruleSet.Name = Path.GetFileNameWithoutExtension(path);
-            ruleSet.NormalizeBodyType();
-            // Older files carry Label by Sliders rules: convert them into Slider-condition rules. The
-            // file is rewritten on the next save (its content no longer matches LastPersistedJson).
-            ruleSet.FoldLegacySliderRules(msg => logger?.LogMessage(path + ": " + msg));
-            ruleSet.LastPersistedJson = text;
-            result.Add(ruleSet);
+            var ruleSet = LoadRuleSet(path, msg => logger?.LogError(msg), msg => logger?.LogMessage(msg));
+            if (ruleSet != null) result.Add(ruleSet);
         }
 
         logger?.LogMessage($"Body Type Rules: loaded {result.Count} file(s) from {directory}.");
         return result;
+    }
+
+    /// <summary>Loads one rule file exactly as <see cref="LoadRuleSets(string, Logger?)"/> loads each file of the
+    /// folder (body type normalized, legacy slider rules folded in). Null, with the reason sent to
+    /// <paramref name="logError"/>, when the file can't be read or parsed or names no body type.</summary>
+    public static BodyTypeRuleSet? LoadRuleSet(string path, Action<string>? logError, Action<string>? logMessage)
+    {
+        string text;
+        try
+        {
+            text = File.ReadAllText(path);
+        }
+        catch (Exception ex)
+        {
+            logError?.Invoke("Body Type Rules: could not read " + path + ": " + ex.Message);
+            return null;
+        }
+
+        var ruleSet = JSONhandler<BodyTypeRuleSet>.Deserialize(text, out bool ok, out string error);
+        if (!ok || ruleSet == null)
+        {
+            logError?.Invoke("Body Type Rules: could not parse " + path + ": " + error);
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(ruleSet.BodyTypeName))
+        {
+            logError?.Invoke("Body Type Rules: " + path + " has no BodyTypeName and was ignored.");
+            return null;
+        }
+
+        ruleSet.FilePath = path;
+        if (string.IsNullOrWhiteSpace(ruleSet.Name)) ruleSet.Name = Path.GetFileNameWithoutExtension(path);
+        ruleSet.NormalizeBodyType();
+        // Older files carry Label by Sliders rules: convert them into Slider-condition rules. The
+        // file is rewritten on the next save (its content no longer matches LastPersistedJson).
+        ruleSet.FoldLegacySliderRules(msg => logMessage?.Invoke(path + ": " + msg));
+        ruleSet.LastPersistedJson = text;
+        return ruleSet;
     }
 
     /// <summary>Every body type that has at least one rule file, in first-seen order.</summary>

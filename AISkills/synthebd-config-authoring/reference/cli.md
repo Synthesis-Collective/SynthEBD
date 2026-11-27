@@ -255,3 +255,128 @@ files from the CLI's own folder, so rebuild the CLI to screenshot fresh UI chang
 controls on long settings pages land in the shot. It is applied after `--expand-expanders`, so
 content that only exists inside an expander is addressable. Mind the disclosure mode: a key on a
 row gated above the current `--mode` has no visual to scroll to.
+
+---
+
+## Body type rules: measure / evaluate / lint
+
+Verbs for authoring a **Body Type Rules** file (`<SynthEBD root>\Body Type Rules\<name>.json`: key
+vertices, regions, measurements and rules that auto-annotate BodySlide presets). They use the app's
+own scan, cache and rule engine, so their results are exactly what the GUI and the patcher see.
+
+Pick the rule file with either option:
+
+| Option | Meaning |
+|---|---|
+| `--body-type <name>` | Body type (e.g. `"CBBE 3BA"`). Without `--rule-file`, its **active** rule file (the one the OBody Misc menu selects) is used. |
+| `--rule-file <file>` | A path to a rule file, or the file name / display name of a file in the `Body Type Rules` folder. |
+
+Presets get their slider values from the BodySlide XMLs in the game Data folder. Under a mod
+manager, run the CLI **inside its virtual file system** (for MO2: `ModOrganizer.exe -p <profile> run
+<cli or cmd.exe> -a "..."`). Outside it, every cached slice is skipped as "preset sliders changed".
+
+### measure
+
+```
+SynthEBD.CLI measure (--body-type <name> | --rule-file <file>) [--json]
+```
+
+Fills or refreshes the rule file's measurement cache the same way the Auto-Annotation editor's
+**Match Presets** scan does, by running that scan. Only slices that are missing, partly filled or
+stale (the preset was edited, or a measurement definition changed) are measured. The scan needs the
+character viewer's OpenGL surface, so this verb **opens the real SynthEBD window off-screen** for the
+length of the run. It writes the measurement cache file and nothing else: settings and rule files
+are never saved. Dialogs are suppressed and answered No. So if the loaded body doesn't match the
+profile's reference body, the scan is cancelled and the cache is kept, the same as declining in the
+GUI. A `--rule-file` that isn't the active one is scanned in its place for this run only. It must be
+a file in the instance's `Body Type Rules` folder.
+
+```json
+{ "Command": "measure", "RuleFile": "...", "BodyType": "CBBE 3BA",
+  "TargetSlices": 23805, "CompleteBefore": 23000, "CompleteAfter": 23805,
+  "SlicesMeasured": 805, "SlicesIncomplete": 0, "ElapsedSeconds": 41.2,
+  "ScanStatus": "...", "CacheFile": "...", "SuppressedDialogs": [] }
+```
+
+Exit **0** when every target slice is complete, **1** when some are not (scan cancelled, or slices
+failed to measure; see `ScanStatus` and `SuppressedDialogs`).
+
+### evaluate
+
+```
+SynthEBD.CLI evaluate (--body-type <name> | --rule-file <file>) [--against [<file>]]
+                      [--cache-from <file>] [--respect-manual] [--json]
+```
+
+Classifies every cached slice (preset, gender, weight) with the rule file through the real engine.
+That covers gender-filtered rules, drafts excluded, dependency order, category defaults, Slider
+conditions and descriptor references. Read-only.
+
+- Cached values whose measurement definition changed since they were measured are dropped. A
+  category that needs a dropped (or never measured) value is listed under `UnevaluableCategories`
+  and gets nothing, not even its default.
+- Slices whose preset is no longer installed, or whose sliders changed since it was measured, are
+  listed under `Skipped`.
+- `--respect-manual` applies the presets' Manual annotations the way the patcher does (a manual
+  category gets no automatic value and seeds descriptor references). By default slices are
+  classified by rules alone.
+- `--cache-from <file>` reads another rule file's measurement cache. A copy made with the Misc menu's
+  Duplicate already shares its original's cache.
+
+```json
+{ "Command": "evaluate", "RuleFile": "...", "BodyType": "CBBE 3BA", "CacheFile": "...",
+  "RespectManual": false, "SliceCount": 23805, "Skipped": [],
+  "Slices": [ { "PresetLabel": "...", "Gender": "Female", "Weight": 0,
+                "Labels": { "Build": ["Athletic"], "Hips": ["Wide"] },
+                "UnevaluableCategories": [] } ] }
+```
+
+With `--against [<file>]` (default: the active file of the rule file's body type), both files are
+evaluated on the same cached measurements, and only the differences are printed. The `--against`
+file is the old side and `--rule-file` is the new side:
+
+```json
+{ "Command": "evaluate", "RuleFile": "...", "AgainstFile": "...", "ComparedSlices": 23805,
+  "DifferingSlices": 12, "SkippedSlices": 0, "OnlyInRuleFile": [], "OnlyInAgainstFile": [],
+  "Changes": [ { "Category": "Hips", "Old": "Average", "New": "Wide", "Count": 12,
+                 "Slices": ["<preset>|Female|50", "..."] } ] }
+```
+
+A value set is its values joined by `/`, or `-` for none. Exit **0** when nothing differs, **1** when
+any slice differs.
+
+### lint
+
+```
+SynthEBD.CLI lint (--body-type <name> | --rule-file <file>) [--json]
+```
+
+Static QC on one rule file. Read-only, and nothing is measured. "Reads" counts only active routes:
+draft rules and switched-off routes are ignored, as the patcher ignores them. A measurement that is
+read also reads its ratio operands, key vertices and region.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `DuplicateName` | error | Two key vertices / regions / measurements share a name; only the first is used. |
+| `DanglingKeyVertex`, `DanglingRegion`, `DanglingMeasurement` | error | A reference names nothing. |
+| `DanglingDescriptor` | error | A descriptor reference that no rule, default or descriptor definition provides. |
+| `UnknownSlider` | error | A Slider condition on a slider that neither the body type's slider catalog nor any installed preset has. |
+| `ConditionOnDisabledMeasurement` | error | A condition reads a disabled measurement. It is never cached, so the category can never be evaluated. |
+| `ImpossibleRoute` | error | The route's bounds contradict each other (e.g. `> 5` and `< 4` on one measurement or slider). |
+| `EmptyRoute` | warning | A route with no conditions; it never matches. |
+| `RepeatedCondition`, `ImpliedCondition` | warning | A condition repeats another, or is a looser bound implied by a tighter one on the same target. |
+| `RepeatedRoute` | warning | A route repeats another route of the same rule, or of another rule for the same descriptor. |
+| `UnreadEnabledMeasurement` | warning | Enabled, so every scan computes it, but no rule reads it, directly or through a ratio. |
+| `UnreadMeasurement`, `UnreadKeyVertex`, `UnreadRegion` | warning | Nothing a rule reads uses it. |
+| `SideContradiction` | warning | A Left/Right name whose stored position is on the other side. Left/Right mean the **NPC's own** side: +X is the NPC's right, and the model faces -Z. |
+| `DescriptorOnlyFromManual` | info | A descriptor reference that only a manual annotation can satisfy. |
+| `SideUnchecked` | info | Left/Right key vertices whose position comes from the mesh (Explicit and Region strategy), so their side can't be checked from the file. |
+
+```json
+{ "Command": "lint", "RuleFile": "...", "BodyType": "CBBE 3BA",
+  "ErrorCount": 0, "WarningCount": 3, "InfoCount": 1,
+  "Findings": [ { "Code": "UnreadEnabledMeasurement", "Severity": "Warning",
+                  "Subject": "measurement \"Belly Depth\"", "Message": "..." } ] }
+```
+
+Exit **0** with no errors, **1** with any error. Warnings and notes never fail the run.
