@@ -2360,6 +2360,11 @@ Stable IDs (mirroring `CODE_REVIEW_NOTES.md`). Resolve during sessions; record t
   - _(open: run Match Presets (fills the four new measurements), then check the in-app calls against the offline
     scores and give a short review list. Thin margins: hips/upper 1.403 (Anya, Hourglass) vs 1.411 (Z-O-E 70-71,
     Bottom Hourglass); lat flare 0.849 vs 0.866; Spoon bust 0.731 vs 0.742. Later: ship default rule files.)_
+- **`D55`** -- 2026-11-24: **BellyShape Protruding / Very Protruding routes are linked copies.** Very Protruding
+  repeats each Protruding route with `sternum_to_belly >= 2.42` added, and Protruding excludes Very Protruding (the two
+  are mutually exclusive; `apply_exclusive_protrusion_v1.py`). Any edit to a Protruding route (a cut, a guard, a new
+  route) must be made to its Very Protruding copy too, and vice versa; each route's description carries a 'Linked'
+  note saying so. _(standing rule)_
 ---
 
 ## Session log
@@ -2698,44 +2703,49 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
     }
   },
   "CBBE 3BA": {
+    "ArmSize": {
+      "count": 1,
+      "hash": "1097ef6b54",
+      "status": "approved"
+    },
     "Arms": {
       "count": 5,
-      "hash": "1a2a524462",
+      "hash": "04eb8a9f32",
       "status": "approved"
     },
     "BellyMorph": {
       "count": 3,
-      "hash": "d647e153f3",
+      "hash": "7201ea2c9f",
       "status": "approved"
     },
     "BellyShape": {
-      "count": 2,
-      "hash": "f989a4aeb5",
+      "count": 5,
+      "hash": "2d6d7aba83",
       "status": "approved"
     },
     "BicepBulge": {
       "count": 2,
-      "hash": "9341bd6986",
+      "hash": "d3040d727c",
       "status": "approved"
     },
     "Build": {
       "count": 8,
-      "hash": "293e181f51",
-      "status": "revise"
+      "hash": "19d595ce77",
+      "status": "approved"
     },
     "BustHeight": {
       "count": 3,
-      "hash": "0785dfd392",
+      "hash": "ef2fdf18cb",
       "status": "approved"
     },
     "BustSize": {
       "count": 7,
-      "hash": "a574fefdc7",
+      "hash": "8a2eb37d59",
       "status": "approved"
     },
     "Butt": {
       "count": 4,
-      "hash": "916739853e",
+      "hash": "ca14172dec",
       "status": "approved"
     },
     "Chest": {
@@ -2745,42 +2755,47 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
     },
     "Hips": {
       "count": 3,
-      "hash": "57873f5afc",
+      "hash": "14b025cdb8",
       "status": "approved"
     },
     "ExtremeShape": {
       "count": 8,
-      "hash": "77f54ae28d",
+      "hash": "3355fe78be",
       "status": "approved"
     },
     "Shape": {
-      "count": 10,
-      "hash": "ddfab9e2a0",
+      "count": 7,
+      "hash": "633a337c72",
       "status": "approved"
     },
     "ShoulderMorph": {
       "count": 1,
-      "hash": "921369a744",
+      "hash": "7a8cfc3f32",
       "status": "approved"
     },
     "ShoulderWidth": {
       "count": 2,
-      "hash": "7954e4e2c1",
+      "hash": "1fcdd21573",
+      "status": "approved"
+    },
+    "ThighSize": {
+      "count": 1,
+      "hash": "51cdd5206d",
       "status": "approved"
     },
     "Thighs": {
       "count": 3,
-      "hash": "f03fecf044",
+      "hash": "9c8834524f",
       "status": "approved"
     },
     "TrunkThickness": {
       "count": 5,
-      "hash": "099b38ef05",
+      "hash": "7e191151d6",
       "status": "approved"
     },
     "Waist": {
       "count": 3,
-      "hash": "2fb18fceee",
+      "hash": "c52db29a9b",
       "status": "approved"
     }
   }
@@ -2874,3 +2889,162 @@ separates Iris (bulge 1.51, crease 0.21) from VenusMamaPerky (1.61, 0.03). Candi
   Paunch = (Protruding or Slightly Protruding) AND !TrunkThickness:Pregnant AND
            (lower_belly_bulge >= ~1.63 OR (lower_belly_bulge >= ~1.45 AND crease >= ~0.15))
 Needs two new MidlineProfile metrics in the app (full-chord sagitta for Protruding, crease for Paunch). Not built.
+
+### 2026-11-16 -- belly_sagitta / belly_crease added to CBBE 3BA (apply_belly_midline_v4.py)
+App commit b2c0e565 adds MidlineProfile metrics BellySagitta and BellyCrease. The live rule file now defines
+belly_sagitta and belly_crease (region Belly Midline, no key vertex); no rule reads them yet. Backup
+*.pre-belly-midline-v4.bak. Waiting on: the user's in-app measurement run and the belly_reread.txt verdicts.
+
+### 2026-11-17 -- belly_reread verdicts (12; IN DISCUSSION, not final)
+App-measured belly_sagitta / belly_crease are in the cache (23,805 slices; Python mirror within 0.002). Re-read
+contradicts review 3 on identical bodies: AmChubby@50 Protruding vs Wammy's AM Chubby@50 Slightly; Z-O-E 29-31@100
+Protruding vs Z-O-E 31 push@100 Slightly. Protruding re-reads at sag 1.85-2.57 interleave with Slightly reads, so
+the sag >= 2.65 proposal does not fit them (the re-read rows showed "earlier read: Protruding" -- possible anchoring).
+Paunch pairs no cut splits: AmAkaviri@100 (no; 1.49/0.24) vs Iris@75, Top Heavy@75 (yes); FertilityGoddess+@50 (no;
+1.70/0.13) vs Whole Lotta Rosie@75 (yes; 1.66/0.14). Table: obody_arm_tools/belly_reread_inconsistencies.md;
+traces belly_trace_reread.png.
+User follow-up 2026-11-17: AmAkaviri@100 Paunch (overlooked earlier), FertilityGoddess+@50 Paunch, WP Chubby@100 no
+Paunch (confirmed), Ku Box Cleric Beast@50 definite Paunch; AmChubby@50 and Z-O-E 29-31@100 -> Slightly (the butt threw
+off the Z-O-E read). Paunch now fits all 26 reads with bulge >= 1.69-1.77 OR (bulge >= 1.00-1.12 AND crease >=
+0.13-0.14) -- the crease window is 0.01 wide (FertilityGoddess+ 0.13 yes vs My Ragged New 2 0.12 no; Ragged's no is
+muscle, so a Very Muscular abs guard would widen it). Still open: Protruding re-reads below sag 2.65 -- Nordic 7B Max 3@0,
+Ku Box@50, FertilityGoddess+@50, DASBACKSTEINHAUS@100.
+2026-11-17 later: FertilityGoddess+@50 -> Slightly; DASBACKSTEINHAUS@100, (Chubby) Large@100 and 0514@25 -> Protruding
+(Large and 0514 were Slightly in review 3). User rule: Paunch sets the shape, magnitude = max(paunch, rest of belly),
+so a Paunch body is never Flat; Ku Box@50's protruding paunch makes it Protruding. Nordic 7B Max 3@0 still Protruding.
+Settled base + Paunch reads (30): obody_arm_tools/belly_reads_2026-11-17.json. Fit: Protruding = sag >= ~2.515 AND
+lead >= 5.00-5.06 -> 27/30 (misses Nordic 7B, Ku Box, My Ragged New 2). The sag window is 2.508 (Motherlode Low@75,
+Slightly, Pregnant trunk) vs 2.524 (0514@25): Motherlode re-look asked; as Protruding the window opens to 2.39-2.50.
+Nordic 7B: no measure singles it out (sternum_to_belly 1.03; 17 non-Protruding reads are higher) -> known miss.
+Ku Box: every belly measure is below the Slightly paunches; what stands out is a very pinched waist on big hips
+(waist_to_hip 0.421, lowest) -> the paunch may read big by contrast; known miss unless a waist-relative paunch measure.
+2026-11-17 latest: Ku Box@50 -> Slightly + Paunch ("a paunch is always some form of protruding"); 0514@25 on the
+border (either); Motherlode Low@75 Slightly; TopHeavy4@75 defers to the measurements (trace belly_trace_topheavy4.png:
+belly as far ahead of the chest wall as DASBACKSTEINHAUS, lead 5.00 vs 5.07, but shaped as a lower lobe under a crease
+at the navel -- bulge 3.29, crease 1.15 -- so Protruding + Paunch; belly-past-sternum 3.18 also makes it Very
+Protruding under the candidate). Reads file updated.
+BellyShape CANDIDATE (not applied; 29/30 reads, miss Nordic 7B Max 3@0):
+  Paunch    = !Pregnant AND !BellyMorph:Very Muscular AND (lower_belly_bulge >= 1.70 OR (>= 1.00-1.10 AND
+              belly_crease >= 0.13-0.14))
+  Protruding = belly_sagitta >= ~2.54 AND belly_lead >= ~4.90
+  Slightly  = !Protruding AND !Very Muscular abs AND ((lower_belly_bulge >= 0.90 AND lead >= 4.75) OR Paunch)
+  Very Protruding = Protruding AND sternum_to_belly >= ~2.42 (was 2.2; Andara@0 2.36 no, AwPregnant@25 2.48 yes)
+Corpus: Slightly 874 -> 2048, Protruding 1129 -> 786, Very Protruding 298 -> 213, Paunch 697 -> 1,424-1,740 (715-949
+via the crease route). Build (Chubby reads Protruding / Slightly / Paunch) must be re-simulated before applying.
+2026-11-17: paunch_review.txt (make_paunch_review.py, seed 1117): 20 fresh slices sampling the crease route (crease-mid 7, crease-low 3, crease-edge 5) and the bulge-only cut (bulge-edge 5); numbers shown, no calls; aliases of judged bodies skipped.
+
+### 2026-11-17 -- Handoff written: obody_arm_tools/HANDOFF_3ba_closeout.md (close out 3BA, then ship as default rules)
+Durable copies: build_judged.json/.py (194 Build reads), belly_reads_2026-11-17.json, belly_candidate_sim.py.
+
+### 2026-11-18/19 -- Paunch reads settled; cache regenerated; Build re-fit (proposal, NOT applied)
+Paunch review settled with the user (obody_arm_tools/paunch_review_verdicts.json, paunch_review_inconsistencies.md;
+Whole Lotta Rosie@75 loses Paunch in belly_reads_2026-11-17.json). New BellyShape proposal: Paunch by crease >= 0.24, or
+lower-belly share (bulge / sagitta) >= 0.68 at bulge >= 1.40, or bulge >= 2.50; Protruding also by lead >= 6.0 or crease
+>= 0.80; 48/50 belly reads. Measurement cache regenerated 2026-11-18 by another session (identical-preset fix): 22% of
+slices re-measured; saved leaf verdicts hold or improve; judged Build fell, all on re-measured slices. Build r7 verdicts
+(9 bodies) in build_judged.json. Re-fit: obody_arm_tools/build_refit_2026-11-19.md and build_refit_sim.py (157/192).
+2026-11-19: slight_review.txt (make_slight_review.py, seed 1119): 18 fresh slices -- 14 the new Slight group would move
+(Medium arms + Petite bust), 4 Medium controls (Small bust); numbers shown, no calls.
+2026-11-19: Slight reads settled (slight_review_verdicts.json -> build_judged.json r8): the Petite-only group holds (13 of
+14 movers Slight; CBBE Vanilla Plus@50 Medium is a known miss). Judged Build on 210 reads: live 151, candidate 172.
+
+### 2026-11-20 -- Build re-fit APPLIED (obody_arm_tools/apply_build_refit_v1.py)
+BellyShape (Paunch crease / share / large-bulge routes; Protruding lead >= 6.0 and crease >= 0.80 routes; Slightly gains
+"paunch, not protruding"; Very Protruding at 2.42), Chubby (+ thick trunk + Protruding + Paunch, muscle guard; Slightly
+route not on a Neutral waist), Slight (+ Medium arms + Petite bust), new ratio measurement lower_belly_share; Paunch value
+description updated in the rule file and OBodySettings.json. Backups *.pre-build-refit-v1.bak. Offline check after the
+write: 0 of 23,810 slices differ from build_refit_sim; judged Build 172/210. Hashes: BellyShape e5f8d800a9, Build
+287eb32a5c (all others unchanged). Waiting on: SynthEBD to measure lower_belly_share, then an in-app check.
+2026-11-20: SynthEBD measured lower_belly_share (cache 00:08): 23,284 slices, all within 2e-5 of bulge / sagitta; the
+other 526 have no value (521 with a zero whole-belly bulge, 5 without midline values), as the simulation assumed.
+Classified from the cache as stored: 0 of 23,810 slices differ from build_refit_sim. Settings hold only Manual
+descriptors (495), so there are no app-written labels to compare.
+2026-11-20: **Waist RE-APPROVED** at `ee19032c52` after a Show Spread pass: Flat at waist_to_butt_width >= 0.69 confirmed;
+the user raised Pinched to < 0.56 in-app (was < 0.54). Effect: 841 slices newly Pinched; Build moves on 213 slices
+(Medium -> Curvy 171); judged Build 172 -> 171 (Melis -3BA BodySlide Preset-@100, read Medium, now Curvy).
+2026-11-20: **ExtremeShape RE-APPROVED** at `18e8edc69b` after a Show Spread pass on Butt (thigh_to_butt2 >= 0.32) and
+WaistPinch (waist_to_hip < 0.38); no edits.
+2026-11-20: **Arms RE-APPROVED** at `c8775c5d7f` after a Show Spread pass on the Athletic cut (Arm_Bicep_Ratio >= 0.4292);
+no edits.
+2026-11-20: **BellyMorph RE-BASELINED** at `66f4ddc1eb` (same MuscleAbs cuts 40 / 70 / 195; the hash moved only with a save).
+2026-11-20: BellyShape Show Spread pass PAUSED. The user saw no paunch on EroiOneetyan@75, "Just Right" V3 No muscle@0,
+ousnius - Random Preset 0414@75 (small paunch on a slim trunk reads as muscle) and Muscular_Mommy_V2@0. All four reach
+Paunch only through the share route; their muscle is in the sliders (MuscleAbs 64-100, or MuscleMoreAbs_v2 64-100 with
+MuscleAbs 0 on Muscular_Mommy_V2). A Muscular-abs veto on every route would undo 6 settled Paunch reads; a veto on the share
+route for non-thick trunks plus MuscleMoreAbs_v2 >= 50 fits every settled read (not applied). The user chose to keep the
+Very Muscular veto only and settle how MuscleAbs and MuscleMoreAbs_v2 combine first: bellymorph_review.txt
+(make_bellymorph_review.py, seed 1120, 16 rows; the MuscleAbs >= 195 control cell came up empty). Traces:
+belly_trace_share_route.png. Order now: BellyMorph worklist -> BellyMorph / BellyShape -> Build -> ArmSize, ThighSize.
+2026-11-21: BellyMorph reads (88, bellymorph_review_verdicts.json; IN DISCUSSION): proposal = the approved cuts (40 / 70 /
+195) on whichever of MuscleAbs and MuscleMoreAbs_v2 is larger, plus Very Muscular when both are >= 100: 76/88 vs 71 live
+(bellymorph_review_inconsistencies.md). DibellianArtsPresetNude@100: abs Low Definition confirmed (known miss for a slider
+rule) and belly read Slightly + Paunch (added to belly_reads_2026-11-17.json; known Paunch miss: its dip sits below the
+most forward point). Off-centre belly traces (belly_trace_offsets.png) fit the Paunch reads no better than the centre line.
+A dip / lobe-rise / lobe-spacing measure was prototyped offline and dropped (7-11 of 52 wrong vs 6 for the live rules: the
+bodies read as muscle show dips as deep and as widely spaced as paunches). No app change.
+2026-11-22/23: BellyMorph reads SETTLED (105, bellymorph_review_verdicts.json; backup .pre-both100.bak). Re-reads:
+NormalBody V4@0 Muscular (matches Generic Preset Muscular@0, both 70 / 70; the app's saved annotation still says Very
+Muscular), CustomPreset80@25 Muscular (matches Hircine's Call of the Hunt@25, 0 / 60-61), ousnius - Random Preset
+0414@75 Muscular (64 / 64). 0_The_Twins(Atomic Heart)@50 stays Muscular, an accepted miss against 1.Tifa M2@100 (200 / 0).
+Two worklists: bellymorph_both100_review.txt (11; every body with both sliders >= 100 reads Very Muscular) and
+bellymorph_vm70_review.txt (5 hand-picked slices at MuscleAbs >= 100 with MoreAbs 70-99, all Very Muscular).
+Rule (bellymorph_sim.py): Very Muscular at MuscleAbs >= 195, or MuscleAbs >= 100 with MuscleMoreAbs_v2 >= 70; Muscular at
+MuscleAbs >= 70 or MoreAbs >= 60; Toned at either >= 40. Fits 91 of 101 cached reads (live 73); judged Build 171/210
+unchanged. Effect: BellyMorph moves on 678 slices; the Very Muscular veto changes BellyShape on 19 (11 lose Paunch). The
+offline evaluator (build_rules_eval.py) now runs the BellyMorph rules itself instead of seeding MuscleAbs cuts (identical
+on the live rules except CustomPreset, whose offline sliders merge 37 preset files). apply_bellymorph_v1.py written; check
+mode: 0 of 23,810 slices differ from the simulation. NOT applied yet.
+2026-11-23: **BellyMorph APPLIED and RE-APPROVED** at `7201ea2c9f` (apply_bellymorph_v1.py; backups
+*.pre-bellymorph-v1.bak on the rule file and OBodySettings.json). Offline check after the write: 0 of 23,810 slices differ
+from bellymorph_sim; BellyMorph reads 91/101, judged Build 171/210. BellyShape still drifted from its approval
+(f989a4aeb5 -> e5f8d800a9, pending its re-approval). Next: BellyShape Show Spread pass, then Build, then ArmSize, ThighSize.
+2026-11-23: BellyShape after the BellyMorph apply: none of the 51 settled belly reads moved (fit 48/51; misses Nordic Curvy
+Athletic Anime 7B Max 3@0, WP Chubby (3BA)@100, DibellianArtsPresetNude@100). 19 unread slices changed belly shape through
+the Very Muscular veto; the user checked the 8 PG-named ones (Cerys Bodyslide preset@100, Ku Box Predator Cake CBBE
+3BA@100, nyakumi-like preset@100, Generic Preset Muscular@100, Nami Real Muscles@100, Olegowsom's (Fit) PetiteToMuscular
+RE@100, P2MR@100, Dino_3BA_054_09_SlimMuscles_Weight_3@50) and accepts every new label.
+2026-11-23/24: Ku Box Tats Gob CBBE 3BA@100 (flat to the user) is Protruding only through the crease route: its most
+forward centre-line point is the pubic end, so the whole flat front reads as a 1.20 crease (belly_trace_crease_route.png;
+lower-belly bulge 0.06). The user chose a signed measure over a tuned bulge cut. New MidlineProfile metric
+LowerBellySignedBulge (C#: BodyTypeProfile.cs, MidlineProfileEvaluator.cs, BodySlideMeasurementEvaluator.cs, editor
+label, UiDocs; 5 new tests, 772 pass): the bulge past the mons-to-navel chord, or minus the distance behind it when the
+front falls back further. Offline mirror midline_ref.signed_bulge -> midline_signed_ref.json: Tats Gob@100 -0.85; every
+other crease-only Protruding slice +0.93 or more; 392 slices negative overall. Stage 1 APPLIED (apply_signed_bulge_v1.py
+--stage measure; backup *.pre-signed-bulge-v1.bak): measurement lower_belly_signed_bulge added, no rule reads it. Waiting
+on: the app to measure it, then --stage guard (crease route + 'lower_belly_signed_bulge > 0'), then BellyShape approval.
+2026-11-24: Stage 2 APPLIED (--stage guard --apply): the app measured lower_belly_signed_bulge on 23,805 slices (23,779
+within 2e-4 of the mirror; the 26 others are the 6 presets where the mirror already differs on the unsigned bulge; the
+5 CustomPreset slices have no midline values at all). Protruding's crease route now also needs lower_belly_signed_bulge
+> 0; descriptions updated. Only Ku Box Tats Gob CBBE 3BA@100 moves (Protruding -> Flat); judged Build 171/210; written
+file vs check 0 of 23,810 differ. BellyShape hash now 657a7e61c3 (approved baseline f989a4aeb5), awaiting re-approval.
+2026-11-24: **Protruding and Very Protruding made mutually exclusive** (apply_exclusive_protrusion_v1.py; backups
+*.pre-exclusive-protrusion-v1.bak on the rule file, OBodySettings.json and belly_reads_2026-11-17.json). Very Protruding
+= each of Protruding's three routes plus sternum_to_belly >= 2.42 (no longer reads Protruding); Protruding gains 'not Very
+Protruding'; Slightly Protruding (both groups) and Flat gain 'not Very Protruding'. Build Chubby unchanged (its Thick +
+Very Protruding group covers what its Thick + Protruding groups lose); CBBE.json has no Very Protruding value. Effect: the
+190 Very Protruding slices drop Protruding, nothing else changes in any category; judged Build 171/210. Five belly reads
+that listed both now list Very Protruding only. Each Protruding / Very Protruding route description carries a 'Linked'
+note: the routes are copies and must be edited together. BellyShape hash now d62acc325b, awaiting re-approval.
+2026-11-24: **BellyShape RE-APPROVED** at `d62acc325b` (belly reads 48/51; misses Nordic Curvy Athletic Anime 7B Max 3@0,
+WP Chubby (3BA)@100, DibellianArtsPresetNude@100, all accepted). Next: Build re-approval (Melis -3BA BodySlide Preset-@100
+reads Medium, rules say Curvy), then ArmSize and ThighSize.
+2026-11-24: Build: Melis -3BA BodySlide Preset-@100 re-read Curvy by the user (build_judged.json; backup .pre-melis.bak);
+it is Curvy through Waist:Pinched (waist_to_butt_width 0.5575 < 0.56) over wide hips. Judged Build 172/210.
+2026-11-24: **Build APPROVED** (CBBE 3BA) at `287eb32a5c`: judged Build 172/210; the other 38 misses are the accepted soft
+edges of earlier rounds. Next: ArmSize and ThighSize, then packaging as the shipped defaults.
+2026-11-25: ArmSize / ThighSize review: both cuts (Arm_Volume 425, thigh_thickness 15.8) are the judged-Build optimum,
+each pinned by one read on either side. Fresh reads in size_review.txt and the two powerful_abs_*_review.txt lists
+(size_reads_2026-11-25.json, 21 reads, near-twin comparisons settled with the user) showed the miss was the route, not
+the cut: **applied** apply_powerful_thigh_abs_v1.py (backup *.pre-powerful-thigh-abs-v1.bak): Female Powerful's
+'Arms:Powerful AND ThighSize:Full' route also needs BellyMorph Muscular or Very Muscular (two linked copies with notes).
+Reads 16 -> 21 of 21, judged Build 172/210 unchanged, 11 slices (9 Curvy+Powerful -> Curvy, 2 Powerful -> Athletic+Medium),
+no other category; written file identical to the simulation on all 23,810 slices. Build 287eb32a5c -> 19d595ce77,
+awaiting re-approval (drift expected). ArmSize 5092badab6 and ThighSize 37892c765f unchanged, ready for approval.
+2026-11-25: **Build RE-APPROVED** (CBBE 3BA) at `19d595ce77`; **ArmSize APPROVED** at `5092badab6` (Large = Arm_Volume
+>= 425) and **ThighSize APPROVED** at `37892c765f` (Full = thigh_thickness >= 15.8). Every CBBE 3BA category is now approved.
+Next: packaging as the shipped defaults (UpdateHandler descriptor merge, OBody-NG compat blocker, ask before any version bump).
+2026-11-26: **QC pass, label-neutral** (CBBE 3BA, `apply_qc_naming_v1.py`): every key vertex, region and measurement renamed to plain English; Left/Right now mean the NPC's own side (+X = NPC's right; most old L_/R_ names were reversed). Regions Region_1..5 and BellyBroad_Bak deleted; Bust Droop Angle (1, 2), Belly Depth, Butt Projection and Hip Girth disabled; the three switched-off frame-based Shape rules, 4 contradictory Pear routes, 1 repeated route and 42 redundant conditions removed. Label sets identical on all 23,810 slices. Approvals re-stamped at the new hashes with the user's OK (rename only): ArmSize `1097ef6b54`, Arms `04eb8a9f32`, BellyShape `2d6d7aba83`, BicepBulge `d3040d727c`, BustHeight `eb1d5dbc02`, BustSize `c341b30642`, Butt `ca14172dec`, ExtremeShape `57240f2640`, Hips `14b025cdb8`, Shape `633a337c72`, ShoulderMorph `7a8cfc3f32`, ShoulderWidth `1fcdd21573`, ThighSize `51cdd5206d`, Thighs `9c8834524f`, TrunkThickness `856b27d732`, Waist `c52db29a9b`. Build, Chest and BellyMorph unchanged. The app re-measures on the next scan (names are in the fingerprints).
+2026-11-26: **PG name follow-up, label-neutral** (`apply_qc_naming_v2.py`): Breast -> Bust and Conservative -> Inner in region/measurement names, Belly Flab -> Lower Belly, third-party defining-preset labels cleared on six regions. Labels identical on all 23,810 slices; re-stamped with the user's OK: BustHeight `ef2fdf18cb`, BustSize `8a2eb37d59`, ExtremeShape `3355fe78be`, TrunkThickness `7e191151d6`.
+2026-11-26: **Full re-scan after the rename** (user purged the cache and scanned in the app; about 1-2 minutes headless for ~24,000 slices): 23,805 slices, every enabled measurement under its new name, none of the 5 disabled ones measured; all 1,142,640 values equal the pre-rename cache (24 differ by at most 3e-6, rounding); label sets identical on every slice. The 5 `CustomPreset` slices of the old cache were not re-measured (a placeholder name several preset files share).
+Remaining: Show Spread passes (ExtremeShape
+Butt / WaistPinch, Arms), BellyMorph re-baseline, then BellyShape and Build re-approval, then ArmSize and ThighSize.
