@@ -30,6 +30,63 @@ public class SettingsIO_BodyTypeRules
     /// (never deleted or overwritten -- a later save only writes files that loaded).</summary>
     public List<BodyTypeRuleSet> LoadRuleSets() => LoadRuleSets(_paths.BodyTypeRulesDirPath, _logger);
 
+    /// <summary>The first version that ships default rule files; users updating from an older one get them.</summary>
+    public static readonly ProgramVersion FirstVersionWithBundledRuleFiles = "1.0.7.0";
+
+    /// <summary>Whether to offer the bundled rule files this launch: on a fresh install, or when the settings were
+    /// last migrated by a version older than <see cref="FirstVersionWithBundledRuleFiles"/> (an empty version is
+    /// older). Gating on the version means a user who deletes a shipped file doesn't get it back.</summary>
+    public static bool ShouldInstallBundledRuleFiles(bool firstRun, string? lastAppliedVersion)
+        => firstRun || new ProgramVersion(lastAppliedVersion ?? "") < FirstVersionWithBundledRuleFiles;
+
+    /// <summary>Copies the rule files shipped in <c>InternalData\FirstLaunchResources\Body Type Rules</c> into the
+    /// rule folder. See <see cref="InstallBundledRuleFiles(string, string, Settings_OBody, Logger?)"/>.</summary>
+    public List<string> InstallBundledRuleFiles(string bundledDirectory, Settings_OBody settings)
+        => InstallBundledRuleFiles(bundledDirectory, _paths.BodyTypeRulesDirPath, settings, _logger);
+
+    /// <summary>Copies each rule file in <paramref name="bundledDirectory"/> into <paramref name="directory"/>, unless
+    /// a file of that name exists or the folder already has a rule file for its body type (an extra file could
+    /// change which one is active). Never overwrites. Each installed file's descriptor categories and values that
+    /// <paramref name="settings"/> lacks are added to its TemplateDescriptors without asking; existing ones are left
+    /// as they are. Returns the installed paths. Call before the rule folder is loaded.</summary>
+    public static List<string> InstallBundledRuleFiles(string bundledDirectory, string directory, Settings_OBody settings, Logger? logger)
+    {
+        var installed = new List<string>();
+        if (string.IsNullOrEmpty(bundledDirectory) || !Directory.Exists(bundledDirectory) || string.IsNullOrEmpty(directory)) return installed;
+
+        var bodyTypesWithFiles = new HashSet<string>(
+            LoadRuleSets(directory, null).Select(r => r.BodyTypeName ?? ""), StringComparer.OrdinalIgnoreCase);
+        settings.TemplateDescriptors ??= new();
+
+        foreach (var source in Directory.GetFiles(bundledDirectory, "*.json").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        {
+            var ruleSet = LoadRuleSet(source, msg => logger?.LogError(msg), null);
+            if (ruleSet == null) continue;
+            var dest = Path.Combine(directory, Path.GetFileName(source));
+            if (File.Exists(dest) || bodyTypesWithFiles.Contains(ruleSet.BodyTypeName ?? ""))
+            {
+                logger?.LogMessage("Body Type Rules: kept the existing " + ruleSet.BodyTypeName + " rules; the bundled " + Path.GetFileName(source) + " was not installed.");
+                continue;
+            }
+            try
+            {
+                Directory.CreateDirectory(directory);
+                File.Copy(source, dest, false);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError("Body Type Rules: could not install " + source + " to " + dest + ": " + ex.Message);
+                continue;
+            }
+            bodyTypesWithFiles.Add(ruleSet.BodyTypeName ?? "");
+            int added = BodyTypeRuleSet.MergeMissingDescriptorDefinitions(settings.TemplateDescriptors,
+                ruleSet.FindMissingDescriptorDefinitions(settings.TemplateDescriptors));
+            installed.Add(dest);
+            logger?.LogMessage("Body Type Rules: installed " + dest + " and added " + added + " descriptor value(s) it uses.");
+        }
+        return installed;
+    }
+
     /// <summary>Static core of <see cref="LoadRuleSets()"/> for tests and headless callers.</summary>
     public static List<BodyTypeRuleSet> LoadRuleSets(string directory, Logger? logger)
     {

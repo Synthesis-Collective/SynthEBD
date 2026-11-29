@@ -69,6 +69,7 @@
     <None Remove="InternalData\EBD Code\VR\Non-PO3\Source\EBDGlobalFuncs.psc" />
     <None Remove="InternalData\EBD Code\VR\PO3\EBDGlobalFuncs.pex" />
     <None Remove="InternalData\EBD Code\VR\PO3\Source\EBDGlobalFuncs.psc" />
+    <None Remove="InternalData\FirstLaunchResources\Body Type Rules\*.json" />
     <None Remove="InternalData\FirstLaunchResources\Default Config.json" />
     <None Remove="InternalData\FirstLaunchResources\Record Templates - 3BA - pamonha.esp" />
     <None Remove="InternalData\FirstLaunchResources\Record Templates - BHUNP - pamonha.esp" />
@@ -137,6 +138,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="InternalData\EBD Code\VR\PO3\Source\EBDGlobalFuncs.psc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="InternalData\FirstLaunchResources\Body Type Rules\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="InternalData\FirstLaunchResources\Default Config.json">

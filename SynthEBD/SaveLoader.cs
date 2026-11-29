@@ -101,6 +101,14 @@ public class SaveLoader
         _patcherState.TexMeshSettings = _assetIO.LoadTexMeshSettings(out loadSuccess); // Load texture and mesh settings
         _patcherState.BodyGenSettings = _bodyGenIO.LoadBodyGenSettings(out loadSuccess);
         _patcherState.OBodySettings = _oBodyIO.LoadOBodySettings(out loadSuccess);
+        _patcherState.UpdateLog = _miscIO.LoadUpdateLog(out loadSuccess); // load Update Log (the default rule file install reads it)
+        // Default rule files ship in InternalData; a fresh install, or an update from a version without them, gets
+        // any whose body type has no rule file yet, and the descriptors they use are added to the OBody settings.
+        if (SettingsIO_BodyTypeRules.ShouldInstallBundledRuleFiles(_patcherState.GeneralSettings.bFirstRun, _patcherState.UpdateLog.LastAppliedVersion))
+        {
+            _bodyTypeRulesIO.InstallBundledRuleFiles(
+                System.IO.Path.Combine(_environmentProvider.InternalDataPath, "FirstLaunchResources", "Body Type Rules"), _patcherState.OBodySettings);
+        }
         // Auto-Annotation rules live in their own shareable files; project the active file per body type
         // into the OBody settings' runtime view before anything reads them. A released build's Label by
         // Sliders rules (still in OBodySettings.json) are converted into those files first.
@@ -116,7 +124,6 @@ public class SaveLoader
         _patcherState.HeightSettings = _heightIO.LoadHeightSettings(out loadSuccess); // load heights
         _patcherState.BlockList = _blockListIO.LoadBlockList(out loadSuccess); // load BlockList
         _patcherState.ModManagerSettings = _modManagerIO.LoadModManagerSettings(out loadSuccess); // load Mod Manager Integration
-        _patcherState.UpdateLog = _miscIO.LoadUpdateLog(out loadSuccess); // load Update Log
     }
 
     /// <summary>

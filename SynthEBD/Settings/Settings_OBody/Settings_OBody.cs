@@ -42,8 +42,9 @@ public class Settings_OBody
                 new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Medium" } },
                 new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Curvy" } },
                 new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Chubby" } },
-                new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Exaggerated" } },
+                new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Athletic" } },
                 new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Powerful" } },
+                new BodyShapeDescriptor { ID = new() { Category = "Build", Value = "Exaggerated" } },
             },
         },
         new BodyShapeDescriptorShell
@@ -51,9 +52,9 @@ public class Settings_OBody
             Category = "Chest",
             Descriptors = new()
             {
-                new BodyShapeDescriptor { ID = new() { Category = "Chest", Value = "Busty" } },
-                new BodyShapeDescriptor { ID = new() { Category = "Chest", Value = "Medium" } },
                 new BodyShapeDescriptor { ID = new() { Category = "Chest", Value = "Petite" } },
+                new BodyShapeDescriptor { ID = new() { Category = "Chest", Value = "Medium" } },
+                new BodyShapeDescriptor { ID = new() { Category = "Chest", Value = "Busty" } },
             },
         },
     };
