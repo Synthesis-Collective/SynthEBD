@@ -11960,7 +11960,8 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
             perPairCount[key] = cur + 1;
         }
 
-        // Group AvailableDescriptors by category, preserving alphabetical order.
+        // Group AvailableDescriptors by category. Categories are alphabetical; values keep the order of the
+        // Descriptors menu (TemplateDescriptors), so a scale such as Flat, Small, Medium, Large reads in order.
         var byCategory = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var d in _parent.AvailableDescriptors)
         {
@@ -11981,7 +11982,7 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
         {
             var catNode = new VM_RuleTreeCategoryNode(this, kv.Key);
             int catTotal = 0;
-            foreach (var val in kv.Value.OrderBy(v => v, StringComparer.Ordinal))
+            foreach (var val in kv.Value)
             {
                 int count = perPairCount.TryGetValue((kv.Key, val), out var c) ? c : 0;
                 catTotal += count;
