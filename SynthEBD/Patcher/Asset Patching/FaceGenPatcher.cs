@@ -64,6 +64,49 @@ namespace SynthEBD;
 ///
 ///   - Bone remapping: nifly's CloneShape should handle bone index translation between
 ///     source and destination NIFs, but edge cases may exist with modded skeletons.
+///
+/// ─── FaceGen Engine Invariants (engine-verified 2026-07) ────────────────────
+///
+///   Established by an in-game dark-face bisect on a real NPC (NPC2's wig→HeadPart
+///   spike; FoxGlove Auri specimen). "Dark face" = the engine renders the head but
+///   never applies the face tint; geometry and even HDT-SMP physics keep working.
+///   Each violation below INDIVIDUALLY reproduces it:
+///
+///   1. Record↔NIF reconciliation is by NAME, in BOTH directions: baked shape names
+///      must match the EditorIDs of the NPC's resolved head parts (own + ExtraParts
+///      recursively + race defaults for unfilled slots). A geometry-bearing part
+///      with no baked shape dark-faces; an ORPHAN baked shape also dark-faces (so
+///      removing a part must also strip its ExtraParts' shapes). MODELESS parts are
+///      excluded from the expected set — any part whose shape is baked must carry a
+///      Model. This is exactly why SwapHeadPartType's all-or-nothing discipline and
+///      the assignment rollback on failed swaps matter.
+///
+///   2. Baked head-part geometry must be BSDynamicTriShape. A plain BSTriShape
+///      renders but is rejected by the tint pass. nifly CANNOT promote already-SSE
+///      shapes (OptimizeFor early-outs unless LE→SSE; SetShapeDynamic only flags
+///      legacy NiGeometryData) — see PromoteShapesToDynamic, which replaced this
+///      class's former silently-no-op OptimizeFor branch.
+///
+///   3. The FaceGen NIF must contain NO duplicate node names and no stray skeleton
+///      bones: the engine merges facegen nodes onto the actor skeleton BY NAME, and
+///      a second "NPC Head [Head]" (attached OR orphaned) poisons the merge.
+///      CloneShape is safe here precisely because CloneNodesRec reuses existing
+///      nodes by name instead of duplicating them — that property is load-bearing.
+///      (Trade-off: bones it does clone come through CloneNamedNode, which clears
+///      childRefs — fine for flat skeleton bones, but it FLATTENS nested physics
+///      bone chains; NPC2 uses whole-tree CloneChildren + graft-by-name instead
+///      when chain hierarchy must survive.)
+///
+///   4. The engine does NOT validate baked shapes against the head part's Model
+///      NIF: baked shape names and vertex counts may differ freely from the
+///      model's contents (shipping hand-built facegens prove it). The Model's role
+///      is record-side (geometry-bearing marker; player/RaceMenu use).
+///
+///   5. HDT-SMP works on facegen-baked shapes: keep the "HDT Skinned Mesh Physics
+///      Object" NiStringExtraData at the root and the physics chain bones in-file.
+///      Collision/virtual meshes need not be baked; the physics XML tolerates
+///      entries for absent shapes, and its body-bone references resolve against
+///      the actor's runtime skeleton.
 /// </summary>
 public class FaceGenPatcher
 {
@@ -1757,29 +1800,19 @@ public class FaceGenPatcher
                     }
                     else
                     {
-                        // Even SSE NIFs may use BSTriShape instead of BSDynamicTriShape for head parts.
-                        // OptimizeFor with headParts=true promotes BSTriShape → BSDynamicTriShape.
-                        using var shapes = modelNif.GetShapes();
-                        bool needsOptimize = false;
-                        foreach (var shape in shapes)
+                        // Even SSE NIFs may use BSTriShape instead of BSDynamicTriShape for head
+                        // parts (e.g. KS Hairdos SSE conversions). OptimizeFor CANNOT promote
+                        // them: it early-outs with versionMismatch unless the file is actually
+                        // converting LE→SSE (verified in nifly source; the previous code here
+                        // silently did nothing). The engine's facegen tint pass does not accept
+                        // plain BSTriShape as baked head-part geometry — a cloned static shape
+                        // renders but DARK-FACES the NPC (engine-verified 2026-07, NPC2 wig
+                        // spike, FoxGlove Auri specimen) — so promote each shape manually.
+                        int promoted = PromoteShapesToDynamic(modelNif);
+                        if (promoted > 0)
                         {
-                            string blockType = GetBlockTypeName(modelNif, shape);
-                            if (blockType != "BSDynamicTriShape")
-                            {
-                                needsOptimize = true;
-                                break;
-                            }
-                        }
-
-                        if (needsOptimize)
-                        {
-                            using var optOptions = new OptOptions();
-                            optOptions.targetVersion = NiVersion.getSSE();
-                            optOptions.headParts = true;
-                            modelNif.OptimizeFor(optOptions);
-
                             _logger.LogReport(
-                                "FaceGenPatcher: Promoted model NIF shapes to BSDynamicTriShape: " + modelRelPath,
+                                "FaceGenPatcher: Promoted " + promoted + " model NIF shape(s) to BSDynamicTriShape: " + modelRelPath,
                                 false, npcInfo);
                         }
                     }
@@ -2856,6 +2889,14 @@ public class FaceGenPatcher
     ///   3. Maps the source root node name to BSFaceGenNiNodeSkinned
     ///   4. Overwrites bone block IDs on the cloned shape via SetShapeBoneIDList
     ///   5. Fixes the skeleton root pointer (targetRef) in the skin instance
+    ///
+    /// CAUTION (2026-07, NPC2 wig spike): the missing-bone fallback below maps
+    /// unresolvable bones onto BSFaceGenNiNodeSkinned, silently zeroing their
+    /// influence. Tolerable for ordinary skeleton bones a FaceGen legitimately
+    /// lacks, but it DESTROYS physics when the shape is skinned to nested SMP
+    /// chain bones that were never brought into the FaceGen — physics-bearing
+    /// bakes must ensure every chain bone exists in the destination first
+    /// (NPC2's wig bake hard-errors instead of falling back).
     /// </summary>
     private void RemapClonedShapeBones(
         NifFile faceGenNif,
@@ -3483,6 +3524,154 @@ public class FaceGenPatcher
     {
         uint blockId = nif.GetBlockID(block);
         return nif.GetHeader().GetBlockTypeStringById(blockId);
+    }
+
+    /// <summary>
+    /// Rebuilds every shader-bearing plain BSTriShape in an already-SSE NIF as a
+    /// BSDynamicTriShape. The engine's facegen tint pass does not accept plain
+    /// BSTriShape as baked head-part geometry — a cloned static shape renders in
+    /// game but DARK-FACES the NPC (engine-verified 2026-07 via NPC2's wig→HeadPart
+    /// spike, in-game bisect on the FoxGlove Auri specimen). nifly offers no direct
+    /// promotion for already-SSE files: OptimizeFor early-outs with versionMismatch
+    /// unless converting LE→SSE, and SetShapeDynamic only flags legacy
+    /// NiGeometryData. So each shape is rebuilt via BSDynamicTriShape.Create
+    /// (positions/triangles/UVs/normals), tangents recalculated, vertex colors and
+    /// eye data carried over, the original shader/alpha/skin blocks re-linked by
+    /// index, and ReplaceBlock swaps it in under the same block id (keeping parent
+    /// childRefs valid).
+    ///
+    /// <para>Three traps this method handles (each engine- or crash-verified in
+    /// the NPC2 spike): (1) Create() leaves the GPU skin weights in vertData at
+    /// ZERO — a skinned SSE shape with zero weights GPU-skins every vertex to
+    /// nothing and is invisible in game AND NifSkope, so the source weights are
+    /// captured before ReplaceBlock frees the block and restored via
+    /// SetShapeVertWeights; (2) the old NiSkinPartition still embeds vertex data
+    /// in the static layout, so UpdateSkinPartitions must rebuild it to match the
+    /// new dynamic descriptor; (3) ReplaceBlock transfers C++ ownership to the
+    /// NIF header while the SWIG proxy still thinks it owns the object — its
+    /// finalizer double-frees (delayed native heap corruption) unless suppressed
+    /// (nifly's own C++ conversion calls unique_ptr.release() at this point).</para>
+    /// </summary>
+    /// <returns>Number of shapes promoted.</returns>
+    private static int PromoteShapesToDynamic(NifFile nif)
+    {
+        var header = nif.GetHeader();
+        var version = header.GetVersion();
+
+        var toConvert = new List<uint>();
+        for (uint id = 0; id < header.GetNumBlocks(); id++)
+        {
+            if (header.GetBlockById(id) is NiShape candidate && candidate.HasShaderProperty() &&
+                header.GetBlockTypeStringById(id) == "BSTriShape")
+            {
+                toConvert.Add(id);
+            }
+        }
+
+        int converted = 0;
+        foreach (uint id in toConvert)
+        {
+            if (header.GetBlockById(id) is not BSTriShape src) continue;
+
+            string name = src.name?.get() ?? string.Empty;
+            using var verts = nif.GetVertsForShape(src);
+            using var uvs = nif.GetUvsForShape(src);
+            using var normals = nif.GetNormalsForShape(src);
+            using var tris = new vectorTriangle();
+            src.GetTriangles(tris);
+
+            // Capture attribute data BEFORE ReplaceBlock frees the source block.
+            ushort numVerts = src.GetNumVertices();
+            float[][] vertWeights = null;
+            byte[][] vertWeightBones = null;
+            if (src.IsSkinned())
+            {
+                vertWeights = new float[numVerts][];
+                vertWeightBones = new byte[numVerts][];
+                using var srcVertData = src.vertData;
+                for (int v = 0; v < numVerts; v++)
+                {
+                    using var item = srcVertData[v];
+                    var w = new float[4];
+                    var wb = new byte[4];
+                    using (var wArr = item.weights) wArr.CopyTo(w);
+                    using (var bArr = item.weightBones) bArr.CopyTo(wb);
+                    vertWeights[v] = w;
+                    vertWeightBones[v] = wb;
+                }
+            }
+            vectorColor4 colors = null;
+            if (src.HasVertexColors())
+            {
+                colors = nif.GetColorsForShape(name);
+            }
+            vectorfloat eyeData = null;
+            if (src.HasEyeData())
+            {
+                eyeData = src.UpdateRawEyeData();
+            }
+
+            var dyn = new BSDynamicTriShape();
+            dyn.Create(version, verts, tris, uvs, normals);
+            dyn.CalcTangentSpace();
+            dyn.flags = src.flags;
+            dyn.transform = src.transform;
+            dyn.SetBounds(src.GetBounds());
+            if (eyeData != null)
+            {
+                dyn.SetEyeData(eyeData);
+                eyeData.Dispose();
+            }
+
+            var shaderRef = src.ShaderPropertyRef();
+            if (shaderRef != null && !shaderRef.IsEmpty()) dyn.SetShaderPropertyRef(shaderRef.index);
+            var alphaRef = src.AlphaPropertyRef();
+            if (alphaRef != null && !alphaRef.IsEmpty()) dyn.SetAlphaPropertyRef(alphaRef.index);
+            var skinRef = src.SkinInstanceRef();
+            bool skinned = skinRef != null && !skinRef.IsEmpty();
+            if (skinned)
+            {
+                dyn.SetSkinned(true);
+                dyn.SetSkinInstanceRef(skinRef.index);
+            }
+
+            header.ReplaceBlock(id, dyn);
+            GC.SuppressFinalize(dyn); // header owns the C++ object now (trap 3)
+            NifFile.RenameShape(dyn, name);
+
+            if (colors != null)
+            {
+                dyn.SetVertexColors(true);
+                nif.SetColorsForShape(dyn, colors);
+                colors.Dispose();
+            }
+
+            if (skinned && vertWeights != null)
+            {
+                using var boneIds = new vectoruchar();
+                using var weightsVec = new vectorfloat();
+                for (ushort v = 0; v < numVerts; v++)
+                {
+                    boneIds.Clear();
+                    weightsVec.Clear();
+                    for (int k = 0; k < 4; k++)
+                    {
+                        if (vertWeights[v][k] > 0f)
+                        {
+                            boneIds.Add(vertWeightBones[v][k]);
+                            weightsVec.Add(vertWeights[v][k]);
+                        }
+                    }
+                    if (weightsVec.Count == 0) continue;
+                    nif.SetShapeVertWeights(name, v, boneIds, weightsVec);
+                }
+                nif.UpdateSkinPartitions(dyn);
+            }
+
+            converted++;
+        }
+
+        return converted;
     }
 
     /// <summary>
