@@ -25,12 +25,53 @@ public class AutoAnnotationService
     private readonly Logger _logger;
     private readonly object _diskCacheLock = new();
     private readonly Dictionary<string, DiskCache> _diskCaches = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lazy<BodyTypeSourceMeshes>? _sourceMeshes;
+    private readonly object _installedLock = new();
+    private readonly Dictionary<Gender, IReadOnlyList<string>> _installedByGender = new();
 
-    public AutoAnnotationService(PatcherState patcherState, SynthEBDPaths paths, Logger logger)
+    public AutoAnnotationService(PatcherState patcherState, SynthEBDPaths paths, Logger logger, Lazy<BodyTypeSourceMeshes>? sourceMeshes = null)
     {
         _patcherState = patcherState;
         _paths = paths;
         _logger = logger;
+        _sourceMeshes = sourceMeshes;
+    }
+
+    /// <summary>
+    /// Works out which body types are installed, per gender, from the body meshes that win in the data folder
+    /// (<see cref="BodyTypeSourceMeshes.FindInstalledBodyTypes"/>: the vanilla-path worn body, plus the UBE-path
+    /// body for women). Reads NIFs the first time, so call it off the UI thread; later calls return at once.
+    /// <see cref="ResolveProfile"/> only reads what this found, so call it before resolving a shared preset.
+    /// </summary>
+    public void WarmInstalledBodies()
+    {
+        foreach (var gender in new[] { Gender.Female, Gender.Male })
+        {
+            lock (_installedLock)
+            {
+                if (_installedByGender.ContainsKey(gender)) continue;
+            }
+            IReadOnlyList<string> found = Array.Empty<string>();
+            try
+            {
+                found = _sourceMeshes?.Value.FindInstalledBodyTypes(gender) ?? Array.Empty<string>();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError("Auto-Annotation: could not work out the installed " + gender + " body: " + ex.Message);
+            }
+            lock (_installedLock) _installedByGender[gender] = found;
+        }
+    }
+
+    /// <summary>The body types <see cref="WarmInstalledBodies"/> found for <paramref name="gender"/>; empty when it
+    /// hasn't run or found none.</summary>
+    public IReadOnlyList<string> GetInstalledBodyTypes(Gender gender)
+    {
+        lock (_installedLock)
+        {
+            return _installedByGender.TryGetValue(gender, out var found) ? found : Array.Empty<string>();
+        }
     }
 
     /// <summary>One slot's cached measurements.</summary>
@@ -50,10 +91,43 @@ public class AutoAnnotationService
     /// when it has none loaded. Wired by the OBody settings VM.</summary>
     public Func<string, Func<(string PresetLabel, Gender Gender, int Weight), SlotMeasurements?>?>? LiveCacheProvider { get; set; }
 
-    /// <summary>The active profile for <paramref name="preset"/>'s body type, or null.</summary>
-    public BodyTypeProfile? ResolveProfile(BodySlideSetting? preset, bool useLiveSources = true)
+    /// <summary>
+    /// The active profile whose rules label <paramref name="preset"/>, or null.
+    /// <para>A preset with one body type uses that body type's profile. A preset shared by several
+    /// (<see cref="BodySlideSetting.CompatibleBodyTypes"/>) uses the one installed for <paramref name="gender"/>
+    /// (<see cref="GetInstalledBodyTypes"/>), because the preset is worn on that body. When that installed body
+    /// type has no profile, the preset gets no automatic labels: another body type's rules were measured on a
+    /// different mesh. When none of the preset's body types is known to be installed, the main one
+    /// (<see cref="BodySlideSetting.SliderGroup"/>) is used, else the first of the others that has a profile.</para>
+    /// </summary>
+    public BodyTypeProfile? ResolveProfile(BodySlideSetting? preset, bool useLiveSources = true, Gender? gender = null)
     {
-        var bodyType = preset?.SliderGroup;
+        var bodyTypes = preset?.GetAllBodyTypes() ?? new List<string>();
+        if (bodyTypes.Count == 0) return null;
+        if (bodyTypes.Count == 1) return ProfileForBodyType(bodyTypes[0], useLiveSources);
+
+        var installed = GetInstalledBodyTypes(gender ?? GenderOfBodyType(bodyTypes[0]));
+        var worn = bodyTypes.FirstOrDefault(b => installed.Contains(b, StringComparer.OrdinalIgnoreCase));
+        if (worn != null) return ProfileForBodyType(worn, useLiveSources);
+
+        foreach (var bodyType in bodyTypes)
+        {
+            var profile = ProfileForBodyType(bodyType, useLiveSources);
+            if (profile != null) return profile;
+        }
+        return null;
+    }
+
+    /// <summary>The registry gender of <paramref name="bodyType"/>; Female when it isn't in the registry.</summary>
+    private Gender GenderOfBodyType(string bodyType)
+        => _patcherState.OBodySettings?.BodyTypeRegistry?
+               .FirstOrDefault(e => e != null && string.Equals(e.Name, bodyType, StringComparison.OrdinalIgnoreCase))?.Gender
+           ?? Gender.Female;
+
+    /// <summary>The active profile for <paramref name="bodyType"/>: the live one when the Auto-Annotation editor has
+    /// it and <paramref name="useLiveSources"/>, else the one in the OBody settings. Null when there is none.</summary>
+    public BodyTypeProfile? ProfileForBodyType(string? bodyType, bool useLiveSources = true)
+    {
         if (string.IsNullOrWhiteSpace(bodyType)) return null;
         try
         {
@@ -79,7 +153,7 @@ public class AutoAnnotationService
         var output = new Dictionary<int, AutoAnnotationEngine.SlotResult>();
         if (preset?.BodyShapeDescriptorsByWeight == null) return output;
         if (_patcherState.OBodySettings != null && !_patcherState.OBodySettings.AutoApplyMissingAnnotations) return output;
-        profile ??= ResolveProfile(preset, useLiveSources);
+        profile ??= ResolveProfile(preset, useLiveSources, gender);
         if (profile == null) return output;
 
         var cache = useLiveSources ? GetCache(profile) : GetDiskCache(profile);
@@ -107,6 +181,7 @@ public class AutoAnnotationService
     /// </summary>
     public int ApplyToPresetCopies(IEnumerable<BodySlideSetting> presets, Gender gender)
     {
+        WarmInstalledBodies(); // shared presets are labelled by the installed body's rules
         int added = 0;
         foreach (var preset in presets ?? Enumerable.Empty<BodySlideSetting>())
         {

@@ -403,19 +403,22 @@ public class VM_BodySlidesMenu : VM
         }
 
         var maleSet = new HashSet<VM_BodySlidePlaceHolder>(BodySlidesMale);
+        // Shared presets are labelled by the installed body's rules (AutoAnnotationService.ResolveProfile).
+        await Task.Run(() => _autoAnnotationService.WarmInstalledBodies());
         var profiles = new Dictionary<string, BodyTypeProfile?>(StringComparer.OrdinalIgnoreCase);
         var work = new List<(VM_BodySlidePlaceHolder PlaceHolder, BodySlideSetting Model, Gender Gender, BodyTypeProfile? Profile)>();
         foreach (var ph in placeHolders)
         {
             var model = ph?.AssociatedModel;
             if (model == null) continue;
-            var bodyType = model.SliderGroup ?? "";
-            if (!profiles.TryGetValue(bodyType, out var profile))
+            var gender = maleSet.Contains(ph) ? Gender.Male : Gender.Female;
+            var bodyTypeKey = gender + ":" + string.Join("|", model.GetAllBodyTypes());
+            if (!profiles.TryGetValue(bodyTypeKey, out var profile))
             {
-                profile = _autoAnnotationService.ResolveProfile(model);
-                profiles[bodyType] = profile;
+                profile = _autoAnnotationService.ResolveProfile(model, gender: gender);
+                profiles[bodyTypeKey] = profile;
             }
-            work.Add((ph, model, maleSet.Contains(ph) ? Gender.Male : Gender.Female, profile));
+            work.Add((ph, model, gender, profile));
         }
 
         IsComputingAutomaticAnnotations = true;

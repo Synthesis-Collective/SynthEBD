@@ -256,7 +256,7 @@ public class VM_BodySlideSetting : VM
             if (_patcherState?.OBodySettings?.AutoApplyMissingAnnotations == false) return;
             var model = AssociatedPlaceHolder?.AssociatedModel;
             if (model == null) return;
-            var profile = _autoAnnotationService.ResolveProfile(model);
+            var profile = _autoAnnotationService.ResolveProfile(model, gender: ResolveGender());
             if (profile == null) return;
             if (profile.Measurements == null || profile.Measurements.Count == 0) return; // the cache-free pass already covered it
 
@@ -812,7 +812,11 @@ public class VM_BodySlideSetting : VM
         {
             var gender = ResolveGender();
             var preset = BuildModelForDerivation();
-            var profile = _autoAnnotationService.ResolveProfile(preset); // reads live editor VMs: UI thread
+            // A preset shared by several body types is labelled by the installed one's rules; finding which body is
+            // installed reads NIFs, so it runs in the background (once per session).
+            await Task.Run(() => _autoAnnotationService.WarmInstalledBodies());
+            if (myGen != _autoRefreshGeneration) return;
+            var profile = _autoAnnotationService.ResolveProfile(preset, gender: gender); // reads live editor VMs: UI thread
             if (profile == null) return;
             // Only the (possibly large) cache file load runs in the background; the derivation itself is
             // cheap and stays on the UI thread, because it may read the Auto-Annotation editor's

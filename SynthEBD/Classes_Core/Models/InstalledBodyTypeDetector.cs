@@ -43,6 +43,17 @@ public class InstalledBodyTypeDetector
             ? @"meshes\actors\character\character assets\femalebody_1.nif"
             : @"meshes\actors\character\character assets\malebody_1.nif";
 
+        return SurveyGameMeshShapeCounts(relativeGamePath, $"{gender} default body");
+    }
+
+    /// <summary>
+    /// Per-shape vertex counts of the game mesh at <paramref name="relativeGamePath"/> (with the <c>meshes\</c>
+    /// prefix), resolved loose-first and then from BSAs like <see cref="SurveyDefaultBodyShapeCounts"/>, so a
+    /// mod manager's virtual Data folder yields the conflict winner. Null when the mesh can't be resolved or
+    /// parsed. Used for bodies that don't build to the vanilla path, such as UBE's <c>meshes\!UBE\Body</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? SurveyGameMeshShapeCounts(string relativeGamePath, string description)
+    {
         string? diskPath;
         try
         {
@@ -50,17 +61,17 @@ public class InstalledBodyTypeDetector
         }
         catch (Exception ex)
         {
-            _logger.LogMessage($"InstalledBodyTypeDetector: failed to resolve {gender} default body '{relativeGamePath}': {ex.Message}");
+            _logger.LogMessage($"InstalledBodyTypeDetector: failed to resolve {description} '{relativeGamePath}': {ex.Message}");
             return null;
         }
 
         if (string.IsNullOrWhiteSpace(diskPath))
         {
-            _logger.LogMessage($"InstalledBodyTypeDetector: {gender} default body '{relativeGamePath}' not found in loose files or any BSA.");
+            _logger.LogMessage($"InstalledBodyTypeDetector: {description} '{relativeGamePath}' not found in loose files or any BSA.");
             return null;
         }
 
-        return SurveyShapeCounts(diskPath, $"{gender} default body");
+        return SurveyShapeCounts(diskPath, description);
     }
 
     /// <summary>The NIF-embedded diffuse (slot 0) of the main skin shape at <paramref name="diskPath"/> --

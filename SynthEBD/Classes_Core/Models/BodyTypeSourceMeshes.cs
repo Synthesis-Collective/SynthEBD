@@ -102,28 +102,73 @@ public sealed class BodyTypeSourceMeshes
         {
             if (_installedByGender.TryGetValue(gender, out var cached)) return cached;
 
-            string? result = null;
-            var worn = _detector.SurveyDefaultBodyShapeCounts(gender);
-            if (worn != null && worn.Count > 0)
-            {
-                var torso = worn.OrderByDescending(kv => kv.Value).First();
-                foreach (var entry in available.Where(e => e.Gender == gender))
-                {
-                    if (entry.Candidates.Any(c => Survey(c.NifPath, entry.Name) is { } counts
-                            && counts.TryGetValue(torso.Key, out int n) && n == torso.Value))
-                    {
-                        result = entry.Name;
-                        break;
-                    }
-                }
-                _logger?.LogMessage(result != null
-                    ? $"BodyTypeSourceMeshes: the installed {gender} body is {result}."
-                    : $"BodyTypeSourceMeshes: the installed {gender} body (largest shape '{torso.Key}', {torso.Value} vertices) "
-                      + "matches no available body type's BodySlide source mesh; every body type will render its source mesh.");
-            }
+            var result = MatchWornBody(_detector.SurveyDefaultBodyShapeCounts(gender), available, gender, $"installed {gender} body",
+                "every body type will render its source mesh.");
             _installedByGender[gender] = result;
             return result;
         }
+    }
+
+    /// <summary>Where a UBE build writes the female body. UBE does not overwrite the vanilla worn body: it sits
+    /// beside a CBBE-family body and is worn by UBE races only.</summary>
+    public const string UbeFemaleBodyGamePath = @"meshes\!UBE\Body\femalebody_tangent_1.nif";
+
+    private bool _ubeSurveyed;
+    private string? _installedUbe;
+
+    /// <summary>The available entry the body at <see cref="UbeFemaleBodyGamePath"/> is (normally UBE), or null
+    /// when that mesh is absent or matches no source mesh. Same matching as <see cref="FindInstalledBodyType"/>;
+    /// parses NIFs on first use, so call it off the UI thread.</summary>
+    public string? FindInstalledUbeBodyType()
+    {
+        var available = GetAvailable();
+        lock (_lock)
+        {
+            if (_ubeSurveyed) return _installedUbe;
+            _installedUbe = MatchWornBody(_detector.SurveyGameMeshShapeCounts(UbeFemaleBodyGamePath, "UBE body"),
+                available, Gender.Female, "installed UBE-path body", "UBE presets are not matched to an installed body.");
+            _ubeSurveyed = true;
+            return _installedUbe;
+        }
+    }
+
+    /// <summary>Every body type installed for <paramref name="gender"/>: the vanilla-path worn body
+    /// (<see cref="FindInstalledBodyType"/>) and, for women, the UBE-path body (<see cref="FindInstalledUbeBodyType"/>).
+    /// Off the UI thread on first use.</summary>
+    public IReadOnlyList<string> FindInstalledBodyTypes(Gender gender)
+    {
+        var result = new List<string>();
+        if (FindInstalledBodyType(gender) is { } vanilla) result.Add(vanilla);
+        if (gender == Gender.Female && FindInstalledUbeBodyType() is { } ube
+            && !result.Contains(ube, StringComparer.OrdinalIgnoreCase))
+        {
+            result.Add(ube);
+        }
+        return result;
+    }
+
+    /// <summary>The <paramref name="gender"/> entry of <paramref name="available"/> one of whose candidate source
+    /// meshes holds <paramref name="worn"/>'s largest shape (the torso) with the same vertex count; null when none
+    /// does or <paramref name="worn"/> is empty. Caller holds <see cref="_lock"/>.</summary>
+    private string? MatchWornBody(IReadOnlyDictionary<string, int>? worn, IReadOnlyList<Entry> available, Gender gender, string description, string missNote)
+    {
+        if (worn == null || worn.Count == 0) return null;
+        string? result = null;
+        var torso = worn.OrderByDescending(kv => kv.Value).First();
+        foreach (var entry in available.Where(e => e.Gender == gender))
+        {
+            if (entry.Candidates.Any(c => Survey(c.NifPath, entry.Name) is { } counts
+                    && counts.TryGetValue(torso.Key, out int n) && n == torso.Value))
+            {
+                result = entry.Name;
+                break;
+            }
+        }
+        _logger?.LogMessage(result != null
+            ? $"BodyTypeSourceMeshes: the {description} is {result}."
+            : $"BodyTypeSourceMeshes: the {description} (largest shape '{torso.Key}', {torso.Value} vertices) "
+              + "matches no available body type's BodySlide source mesh; " + missNote);
+        return result;
     }
 
     /// <summary>The mod folder that ships <paramref name="entry"/>'s source mesh -- where that body's own
