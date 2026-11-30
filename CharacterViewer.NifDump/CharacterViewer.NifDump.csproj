@@ -13,6 +13,9 @@
 
     <ItemGroup>
       <PackageReference Include="SkyRender" Version="$(SkyRenderVersion)" />
+      <!-- SkyRender 4.x reads NIFs with Nifly and no longer brings niflysharp in; this tool
+           uses the nifly (SWIG) types directly, so it references niflysharp itself. -->
+      <PackageReference Include="niflysharp" Version="1.3.0" />
     </ItemGroup>
 
 </Project>

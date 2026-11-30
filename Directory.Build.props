@@ -3,6 +3,6 @@
        A build can override it (for example -p:SkyRenderVersion=3.0.2-beta.1 to test against a
        prerelease from a local feed); a normal build restores this default. -->
   <PropertyGroup>
-    <SkyRenderVersion Condition="'$(SkyRenderVersion)' == ''">3.0.1</SkyRenderVersion>
+    <SkyRenderVersion Condition="'$(SkyRenderVersion)' == ''">4.1.0</SkyRenderVersion>
   </PropertyGroup>
 </Project>

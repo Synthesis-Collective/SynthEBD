@@ -310,6 +310,11 @@
   <ItemGroup>
     <!-- SkyRender.Character brings the core SkyRender library transitively. -->
     <PackageReference Include="SkyRender.Character" Version="$(SkyRenderVersion)" />
+    <!-- SkyRender 4.x reads NIFs with Nifly and asks for ">= 1.1.0-a" so hosts with their own
+         1.1.0 prerelease keep it. SynthEBD is not one: pin upstream 1.1.0 so a machine whose local
+         feed holds such a prerelease builds against the same Nifly as CI (nuget.org only). The
+         CLI and tests take this through their project reference to SynthEBD. -->
+    <PackageReference Include="Nifly" Version="1.1.0" />
   </ItemGroup>
 
   <!-- Treat the renderer's namespaces as global so the SynthEBD call sites (VM_CharacterViewer,
