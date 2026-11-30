@@ -88,7 +88,7 @@ public static class LintVerb
         if (entry?.ResolvedSliders != null) sliders.UnionWith(entry.ResolvedSliders);
         foreach (var preset in (settings?.BodySlidesFemale ?? new()).Concat(settings?.BodySlidesMale ?? new()))
         {
-            if (preset != null && string.Equals(preset.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase))
+            if (preset != null && preset.FitsBodyType(bodyType))
                 sliders.UnionWith(preset.SliderValues.Keys);
         }
 

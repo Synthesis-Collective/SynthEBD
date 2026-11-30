@@ -200,6 +200,7 @@ public class VM_AutoAnnotationSliders : VM
             Label = source.Label,
             ReferencedBodySlide = source.ReferencedBodySlide,
             SliderGroup = source.SliderGroup,
+            CompatibleBodyTypes = source.CompatibleBodyTypes,
             SourceXmlPath = source.SourceXmlPath,
             BodyShapeDescriptorsByWeight = source.BodyShapeDescriptorsByWeight,
             ManualCategoriesByWeight = source.ManualCategoriesByWeight,
@@ -378,6 +379,7 @@ public class VM_AutoAnnotationSliders : VM
                 Label = name,
                 ReferencedBodySlide = name,
                 SliderGroup = _source.SliderGroup,
+                CompatibleBodyTypes = _source.CompatibleBodyTypes,
                 SourceXmlPath = path,
                 SliderValues = CloneForEditing(WorkingCopy).SliderValues,
             };

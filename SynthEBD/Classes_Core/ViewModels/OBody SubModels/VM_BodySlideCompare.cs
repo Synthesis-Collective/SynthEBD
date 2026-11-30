@@ -997,9 +997,10 @@ public class VM_BodySlideComparePane : VM
                 var model = placeHolder?.AssociatedModel;
                 if (model == null) continue;
                 if (_excludeHiddenAndDisabled && placeHolder!.IsHiddenAndDisabled) continue;
-                if (bodyType?.FiltersBySliderGroup == true
-                    && !string.Equals(model.SliderGroup, bodyType.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                _allPresets.Add(new ComparePresetOption(placeHolder!.Label ?? model.Label, model, IsZeroed: false));
+                if (bodyType?.FiltersBySliderGroup == true && !model.FitsBodyType(bodyType.Name)) continue;
+                // A preset shared with this body type is deformed with this body type's slider data.
+                var shown = bodyType?.FiltersBySliderGroup == true ? model.AsBodyType(bodyType.Name) : model;
+                _allPresets.Add(new ComparePresetOption(placeHolder!.Label ?? model.Label, shown, IsZeroed: false));
             }
         }
 

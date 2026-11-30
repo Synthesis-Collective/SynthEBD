@@ -15,6 +15,16 @@ public class BodySlideClassification
     public string BodyType { get; set; } = "";
     public Gender Gender { get; set; } = Gender.Female;
     public string Reason { get; set; } = "";
+
+    /// <summary>
+    /// Every body type that fits the preset as well as <see cref="BodyType"/> does: same gender, at least
+    /// <see cref="BodySlideGroupClassifier.CoverageThreshold"/> coverage, and no more missing sliders than
+    /// <see cref="BodyType"/>. <see cref="BodyType"/> is always first; the rest follow in the classifier's
+    /// ranking order. A preset that only uses sliders BHUNP, COCO and Unified UNP all share lists all three, so
+    /// it is offered under each of them instead of only under the one with the smallest slider catalog.
+    /// Empty when <see cref="BodyType"/> is "Unknown".
+    /// </summary>
+    public List<string> CompatibleBodyTypes { get; set; } = new();
 }
 
 /// <summary>
@@ -187,6 +197,7 @@ public class BodySlideGroupClassifier
         int bestNative = int.MaxValue;
         bool bestInstalled = false;
         int candidateCount = 0;
+        var candidates = new List<(BodyTypeRegistryEntry Entry, int Missing, int Native, bool Installed)>();
 
         foreach (var entry in _registry)
         {
@@ -226,6 +237,7 @@ public class BodySlideGroupClassifier
             candidateCount++;
             int nativeCount = entry.ResolvedSliders.Count;
             bool installed = entry.IsInstalled;
+            candidates.Add((entry, missing, nativeCount, installed));
 
             Trace($"  [cand] {entry.Name} [{entry.Gender}] ({tag}, native={nativeCount}): "
                 + $"coverage {coverage:P1}, missing {missing}/{normalizedPresetSliders.Count}.");
@@ -276,11 +288,27 @@ public class BodySlideGroupClassifier
         Trace($"Classifier['{presetName}']: picked {best.Name} [{best.Gender}] "
             + $"({(bestInstalled ? "installed" : "fallback")}, native={bestNative}, missing={bestMissing}) -- {reason}.");
 
+        // Every other same-gender candidate missing no more sliders than the pick fits the preset just as well:
+        // the ranking above only chose one of them. Keep them all, the pick first, then in ranking order.
+        var compatible = new List<string> { best.Name };
+        foreach (var c in candidates
+            .Where(c => !ReferenceEquals(c.Entry, best) && c.Missing == bestMissing && c.Entry.Gender == best.Gender)
+            .OrderBy(c => c.Installed ? 0 : 1)
+            .ThenBy(c => c.Native))
+        {
+            if (!compatible.Contains(c.Entry.Name, StringComparer.OrdinalIgnoreCase)) compatible.Add(c.Entry.Name);
+        }
+        if (compatible.Count > 1)
+        {
+            Trace($"Classifier['{presetName}']: equally compatible with {string.Join(", ", compatible)}.");
+        }
+
         return new BodySlideClassification
         {
             BodyType = best.Name,
             Gender = best.Gender,
             Reason = reason,
+            CompatibleBodyTypes = compatible,
         };
     }
 

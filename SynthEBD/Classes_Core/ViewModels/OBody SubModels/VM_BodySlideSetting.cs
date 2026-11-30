@@ -350,6 +350,13 @@ public class VM_BodySlideSetting : VM
         {
             int drift = ComputeDrift(exact, out var presetOnly, out var bodyOnly);
             MatchedRegistryBodyType = drift > 0 ? $"{exact.Name} ({drift} slider drift)" : exact.Name;
+            // A preset that fits other body types equally well is shared with them (BodySlideSetting.CompatibleBodyTypes).
+            var sharedWith = AssociatedPlaceHolder?.AssociatedModel?.GetAllBodyTypes()
+                .Where(b => !string.Equals(b, exact.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (sharedWith != null && sharedWith.Count > 0)
+            {
+                MatchedRegistryBodyType += " (also " + string.Join(", ", sharedWith) + ")";
+            }
             MatchedRegistryBrush = drift > 2 ? Brushes.Goldenrod : Brushes.LightGreen;
             MatchedRegistryTooltip = drift > 0 ? BuildDriftTooltip(exact.Name, presetOnly, bodyOnly) : "";
             MatchedRegistryTooltipEnabled = drift > 0;
@@ -844,6 +851,7 @@ public class VM_BodySlideSetting : VM
             Label = source.Label,
             ReferencedBodySlide = source.ReferencedBodySlide,
             SliderGroup = source.SliderGroup,
+            CompatibleBodyTypes = source.CompatibleBodyTypes,
             SliderValues = source.SliderValues,
             BodyShapeDescriptorsByWeight = new Dictionary<int, HashSet<AnnotatedDescriptorSignature>>(),
             ManualCategoriesByWeight = new Dictionary<int, HashSet<string>>(),
@@ -886,6 +894,7 @@ public class VM_BodySlideSetting : VM
         {
             _logger.LogMessage($"Re-classify: '{model.Label}' -> {result.BodyType} (gender={result.Gender}, reason={result.Reason}). Updating preset.");
             model.SliderGroup = result.BodyType;
+            model.CompatibleBodyTypes = result.CompatibleBodyTypes.ToList();
             SliderGroup = result.BodyType;
         }
         else
@@ -929,6 +938,7 @@ public class VM_BodySlideSetting : VM
 
         // also copy JSonIgnored values because they're needed by the patcher or if returning to this VM
         model.SliderGroup = AssociatedPlaceHolder.AssociatedModel.SliderGroup;
+        model.CompatibleBodyTypes = AssociatedPlaceHolder.AssociatedModel.CompatibleBodyTypes?.ToList() ?? new List<string>();
         model.SliderValues = new(AssociatedPlaceHolder.AssociatedModel.SliderValues, StringComparer.OrdinalIgnoreCase);
         model.SourceXmlPath = AssociatedPlaceHolder.AssociatedModel.SourceXmlPath;
         model.AnnotationState = AggregateAnnotationState;

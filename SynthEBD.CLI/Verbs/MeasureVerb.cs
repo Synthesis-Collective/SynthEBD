@@ -198,7 +198,7 @@ public static class MeasureVerb
             foreach (var ph in placeholders)
             {
                 if (ph?.AssociatedModel == null || ph.IsHiddenAndDisabled) continue;
-                if (!string.Equals(ph.AssociatedModel.SliderGroup, bodyType.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                if (!ph.AssociatedModel.FitsBodyType(bodyType.Trim())) continue;
                 foreach (var weight in weights) slices.Add((ph.AssociatedModel.Label ?? "", gender, weight));
             }
         }

@@ -113,6 +113,7 @@ public static class RuleFileEvaluation
     {
         Label = preset.Label,
         SliderGroup = preset.SliderGroup,
+        CompatibleBodyTypes = preset.CompatibleBodyTypes,
         SliderValues = preset.SliderValues,
     };
 

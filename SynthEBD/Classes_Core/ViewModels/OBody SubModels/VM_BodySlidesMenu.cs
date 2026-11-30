@@ -220,6 +220,11 @@ public class VM_BodySlidesMenu : VM
         {
             var g = ph?.AssociatedModel?.SliderGroup;
             if (!string.IsNullOrWhiteSpace(g)) groups.Add(g);
+            // A preset shared by several body types (BodySlideSetting.CompatibleBodyTypes) is listed under each.
+            foreach (var shared in ph?.AssociatedModel?.CompatibleBodyTypes ?? new List<string>())
+            {
+                if (!string.IsNullOrWhiteSpace(shared)) groups.Add(shared);
+            }
         }
 
         AvailableBodyTypesForGender.Clear();
@@ -296,7 +301,7 @@ public class VM_BodySlidesMenu : VM
         string filter = PresetFilterText ?? "";
         foreach (var b in bodySlides)
         {
-            if (SelectedBodyType != BodyTypeSelectionAll && b.AssociatedModel.SliderGroup != SelectedBodyType)
+            if (SelectedBodyType != BodyTypeSelectionAll && !b.AssociatedModel.FitsBodyType(SelectedBodyType))
             {
                 b.IsVisible = false;
                 continue;

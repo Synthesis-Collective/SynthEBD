@@ -293,6 +293,7 @@ public class Settings_OBody
                         }
 
                         currentPreset.SliderGroup = groupName;
+                        currentPreset.CompatibleBodyTypes = classification?.CompatibleBodyTypes?.ToList() ?? new List<string>();
                         // Slider values below are applied file by file, so a preset defined in
                         // several files ends up with the last file's values: record that file.
                         currentPreset.SourceXmlPath = xmlFilePath;
@@ -411,6 +412,60 @@ public class BodySlideSetting : IProbabilityWeighted, IBodyShapeRuleCandidate
 
     [JsonIgnore]
     public string SliderGroup { get; set; }
+
+    /// <summary>
+    /// Every body type this preset fits as well as <see cref="SliderGroup"/> does (see
+    /// <see cref="BodySlideClassification.CompatibleBodyTypes"/>), <see cref="SliderGroup"/> included. Set with
+    /// it at classification time. A preset shared this way is listed, measured and annotated under each of these
+    /// body types; <see cref="SliderGroup"/> stays the main one, used where a single body type is needed and no
+    /// other one is known.
+    /// </summary>
+    [JsonIgnore]
+    public List<string> CompatibleBodyTypes { get; set; } = new();
+
+    /// <summary>True when <paramref name="bodyType"/> is <see cref="SliderGroup"/> or one of
+    /// <see cref="CompatibleBodyTypes"/> (case-insensitive).</summary>
+    public bool FitsBodyType(string? bodyType)
+    {
+        if (string.IsNullOrWhiteSpace(bodyType)) return false;
+        if (string.Equals(SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)) return true;
+        return CompatibleBodyTypes != null
+            && CompatibleBodyTypes.Any(b => string.Equals(b, bodyType, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary><see cref="SliderGroup"/> followed by the rest of <see cref="CompatibleBodyTypes"/>, without blanks or
+    /// duplicates: every body type the preset is listed under.</summary>
+    public List<string> GetAllBodyTypes()
+    {
+        var result = new List<string>();
+        void Add(string? b)
+        {
+            if (!string.IsNullOrWhiteSpace(b) && !result.Contains(b, StringComparer.OrdinalIgnoreCase)) result.Add(b);
+        }
+        Add(SliderGroup);
+        foreach (var b in CompatibleBodyTypes ?? new List<string>()) Add(b);
+        return result;
+    }
+
+    /// <summary>
+    /// This preset as seen by <paramref name="bodyType"/>: a shallow copy whose <see cref="SliderGroup"/> is
+    /// <paramref name="bodyType"/> when the preset is shared with it (<see cref="FitsBodyType"/>) but has another
+    /// main body type, else this instance. Lets code that deforms or evaluates under one body type (a profile
+    /// scan, the profile editor preview) use that body's slider data for a shared preset. The copy shares every
+    /// collection with this preset, so it is for reading only.
+    /// </summary>
+    public BodySlideSetting AsBodyType(string? bodyType)
+    {
+        if (string.IsNullOrWhiteSpace(bodyType)
+            || string.Equals(SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)
+            || !FitsBodyType(bodyType))
+        {
+            return this;
+        }
+        var copy = (BodySlideSetting)MemberwiseClone();
+        copy.SliderGroup = bodyType.Trim();
+        return copy;
+    }
 
     /// <summary>
     /// True when this preset's sliders matched a Body Type Registry entry at classification time

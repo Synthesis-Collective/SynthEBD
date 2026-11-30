@@ -162,13 +162,13 @@ public class VM_PresetAnnotationTable : VM
             foreach (var ph in menu.BodySlidesMale)
             {
                 if (ph?.AssociatedModel == null || ph.IsHiddenAndDisabled) continue;
-                if (bodyType.Length > 0 && !string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)) continue;
+                if (bodyType.Length > 0 && !ph.AssociatedModel.FitsBodyType(bodyType)) continue;
                 targets.Add((ph, Gender.Male));
             }
             foreach (var ph in menu.BodySlidesFemale)
             {
                 if (ph?.AssociatedModel == null || ph.IsHiddenAndDisabled) continue;
-                if (bodyType.Length > 0 && !string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase)) continue;
+                if (bodyType.Length > 0 && !ph.AssociatedModel.FitsBodyType(bodyType)) continue;
                 targets.Add((ph, Gender.Female));
             }
 

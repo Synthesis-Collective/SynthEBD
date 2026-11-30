@@ -43,9 +43,11 @@ public class SliderNameCatalog
         _presetContributorsByBodyType.Clear();
         BodyTypesWithPresets.Clear();
 
-        foreach (var preset in presets ?? Enumerable.Empty<BodySlideSetting>())
+        // A preset shared by several body types (BodySlideSetting.CompatibleBodyTypes) contributes to each.
+        foreach (var (preset, bodyType) in (presets ?? Enumerable.Empty<BodySlideSetting>())
+            .Where(p => p != null)
+            .SelectMany(p => p.GetAllBodyTypes().Select(b => (p, b))))
         {
-            var bodyType = preset?.SliderGroup;
             if (string.IsNullOrEmpty(bodyType)) continue; // can happen for manually renamed bodyslides
             if (!_presetContributorsByBodyType.TryGetValue(bodyType, out var contributorsBySlider))
             {

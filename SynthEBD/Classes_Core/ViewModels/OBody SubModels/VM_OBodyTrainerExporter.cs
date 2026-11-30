@@ -49,7 +49,7 @@ public class VM_OBodyTrainerExporter : VM
                 PauseSliderRefresh = true;
                 foreach (var group in AvailableSliderGroups.Where(x => x.IsSelected))
                 {
-                    foreach (var bodySlide in AvailableBodySlides.Where(x => x.SubscribedBodySlide.AssociatedModel.SliderGroup == group.Text))
+                    foreach (var bodySlide in AvailableBodySlides.Where(x => x.SubscribedBodySlide.AssociatedModel.FitsBodyType(group.Text)))
                     {
                         bodySlide.IsSelected = true;
                     }
@@ -65,7 +65,7 @@ public class VM_OBodyTrainerExporter : VM
             {
                 foreach (var group in AvailableSliderGroups.Where(x => x.IsSelected))
                 {
-                    foreach (var bodySlide in AvailableBodySlides.Where(x => x.SubscribedBodySlide.AssociatedModel.SliderGroup == group.Text))
+                    foreach (var bodySlide in AvailableBodySlides.Where(x => x.SubscribedBodySlide.AssociatedModel.FitsBodyType(group.Text)))
                     {
                         bodySlide.IsSelected = false;
                     }
@@ -157,20 +157,25 @@ public class VM_OBodyTrainerExporter : VM
         foreach (var bs in parentVM.BodySlidesUI.CurrentlyDisplayedBodySlides)
         {
             var newShell = new VM_SelectableBodySlidePlaceHolder(bs,this);
-            if (!string.IsNullOrEmpty(parentVM.BodyTypeProfileEditorUI.SelectedBodyType) && bs.AssociatedModel.SliderGroup == parentVM.BodyTypeProfileEditorUI.SelectedBodyType)
+            if (!string.IsNullOrEmpty(parentVM.BodyTypeProfileEditorUI.SelectedBodyType) && bs.AssociatedModel.FitsBodyType(parentVM.BodyTypeProfileEditorUI.SelectedBodyType))
             {
                 newShell.IsSelected = true;
             }
             toAdd.Add(newShell);
         }
 
+        // Presets are listed once, under their main body type; the group selector also offers every body type a
+        // preset is shared with (BodySlideSetting.CompatibleBodyTypes), and selecting a group selects every
+        // preset that fits it.
         var groups = toAdd.GroupBy(x => x.SubscribedBodySlide.AssociatedModel.SliderGroup).OrderBy(x => x.Key).ToArray();
         foreach (var group in groups)
         {
-            AvailableSliderGroups.Add(new() { Text = group.Key });
             var bodyslides = group.OrderBy(x => x.SubscribedBodySlide.AssociatedModel.Label).ToArray();
             AvailableBodySlides.AddRange(bodyslides);
         }
+        var groupNames = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var shell in toAdd) groupNames.UnionWith(shell.SubscribedBodySlide.AssociatedModel.GetAllBodyTypes());
+        foreach (var name in groupNames) AvailableSliderGroups.Add(new() { Text = name });
 
         PauseSliderRefresh = false;
         RefreshAvaliableSliderNames();

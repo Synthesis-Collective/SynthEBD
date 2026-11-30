@@ -247,4 +247,87 @@ public class BodySlideGroupClassifierTests
         var result = classifier.Classify("X", new[] { "Y" });
         result.BodyType.Should().Be("Unknown");
     }
+    [Fact]
+    public void TiedBodies_AreAllCompatible_MainPickFirst()
+    {
+        // The BHUNP case: a preset using only sliders BHUNP, COCO and Unified UNP all carry fits each of them
+        // perfectly. The main pick stays the smallest catalog (COCO); all three are compatible.
+        var classifier = new BodySlideGroupClassifier();
+        classifier.SetRegistry(new List<BodyTypeRegistryEntry>
+        {
+            MakeEntry("Unified UNP", Gender.Female, installed: false, "Breasts", "Butt", "Waist", "Hips", "Thighs"),
+            MakeEntry("BHUNP", Gender.Female, installed: false, "Breasts", "Butt", "Waist", "Hips"),
+            MakeEntry("COCO Body", Gender.Female, installed: false, "Breasts", "Butt", "Waist"),
+            MakeEntry("CBBE", Gender.Female, installed: false, "Breasts", "Butt", "Belly"),
+        });
+
+        var result = classifier.Classify("BHUNP - 7B Original", new[] { "Breasts", "Butt", "Waist" });
+
+        result.BodyType.Should().Be("COCO Body");
+        result.CompatibleBodyTypes.Should().Equal("COCO Body", "BHUNP", "Unified UNP");
+    }
+
+    [Fact]
+    public void BodyMissingMoreSliders_IsNotCompatible()
+    {
+        // CBBE covers 3 of 4 sliders (75%, a candidate) but misses one that 3BA has: only 3BA fits.
+        var classifier = new BodySlideGroupClassifier();
+        classifier.SetRegistry(new List<BodyTypeRegistryEntry>
+        {
+            MakeEntry("CBBE", Gender.Female, installed: true, "Breasts", "Butt", "Waist"),
+            MakeEntry("CBBE 3BA", Gender.Female, installed: true, "Breasts", "Butt", "Waist", "ButtShape2"),
+        });
+
+        var result = classifier.Classify("3BA preset", new[] { "Breasts", "Butt", "Waist", "ButtShape2" });
+
+        result.BodyType.Should().Be("CBBE 3BA");
+        result.CompatibleBodyTypes.Should().Equal("CBBE 3BA");
+    }
+
+    [Fact]
+    public void OtherGender_IsNeverCompatible()
+    {
+        var classifier = new BodySlideGroupClassifier();
+        classifier.SetRegistry(new List<BodyTypeRegistryEntry>
+        {
+            MakeEntry("CBBE", Gender.Female, installed: true, "Arms", "Legs"),
+            MakeEntry("HIMBO", Gender.Male, installed: true, "Arms", "Legs", "Chest"),
+        });
+
+        var result = classifier.Classify("Shared names", new[] { "Arms", "Legs" });
+
+        result.BodyType.Should().Be("CBBE");
+        result.CompatibleBodyTypes.Should().Equal("CBBE");
+    }
+
+    [Fact]
+    public void Unknown_HasNoCompatibleBodies()
+    {
+        var classifier = new BodySlideGroupClassifier();
+        classifier.SetRegistry(new List<BodyTypeRegistryEntry>
+        {
+            MakeEntry("CBBE", Gender.Female, installed: true, "Waist"),
+            MakeEntry("HIMBO", Gender.Male, installed: true, "Chest"),
+        });
+
+        // Each body covers only half the preset's sliders: below the coverage threshold for both.
+        var result = classifier.Classify("Half and half", new[] { "Waist", "Chest" });
+
+        result.BodyType.Should().Be("Unknown");
+        result.CompatibleBodyTypes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void FitsBodyType_And_AsBodyType_FollowCompatibleBodies()
+    {
+        var preset = new BodySlideSetting { Label = "P", SliderGroup = "COCO Body", CompatibleBodyTypes = new() { "COCO Body", "BHUNP" } };
+
+        preset.FitsBodyType("bhunp").Should().BeTrue();
+        preset.FitsBodyType("CBBE").Should().BeFalse();
+        preset.GetAllBodyTypes().Should().Equal("COCO Body", "BHUNP");
+        preset.AsBodyType("BHUNP").SliderGroup.Should().Be("BHUNP");
+        preset.AsBodyType("BHUNP").SliderValues.Should().BeSameAs(preset.SliderValues);
+        preset.AsBodyType("CBBE").Should().BeSameAs(preset);
+        preset.SliderGroup.Should().Be("COCO Body");
+    }
 }

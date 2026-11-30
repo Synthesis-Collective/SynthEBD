@@ -1439,8 +1439,8 @@ public class VM_BodyTypeProfileEditor : VM
         if (isToken) filter = tokenName;
         bool hasFilter = filter.Length > 0;
 
-        // Body-type gate: only show presets whose SliderGroup matches the profile's
-        // BodyTypeName (i.e., presets actually assigned to this body in the registry).
+        // Body-type gate: only show presets that fit the profile's BodyTypeName (SliderGroup or
+        // CompatibleBodyTypes, i.e. presets the registry assigns to this body).
         // Skip gating when no profile is selected or BodyTypeName is unset, so the user
         // sees all presets instead of an empty dropdown that would look broken.
         string bodyType = SelectedProfile?.BodyTypeName?.Trim() ?? "";
@@ -1450,8 +1450,7 @@ public class VM_BodyTypeProfileEditor : VM
         {
             if (gateByBodyType)
             {
-                var sg = ph?.AssociatedModel?.SliderGroup ?? "";
-                if (!string.Equals(sg, bodyType, StringComparison.OrdinalIgnoreCase)) continue;
+                if (ph?.AssociatedModel == null || !ph.AssociatedModel.FitsBodyType(bodyType)) continue;
             }
             if (!hasFilter || (ph != null && ph.Label != null
                 && ph.Label.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
@@ -1555,7 +1554,7 @@ public class VM_BodyTypeProfileEditor : VM
 
     /// <summary>The preset model the viewer, live measurements and Slider conditions use for the
     /// selected preset: the Sliders tab's working copy while it holds unsaved edits, else the preset.</summary>
-    public BodySlideSetting? PreviewPresetModel => Sliders?.PreviewModelFor(SelectedPreset?.AssociatedModel) ?? SelectedPreset?.AssociatedModel;
+    public BodySlideSetting? PreviewPresetModel => (Sliders?.PreviewModelFor(SelectedPreset?.AssociatedModel) ?? SelectedPreset?.AssociatedModel)?.AsBodyType(SelectedProfile?.BodyTypeName);
 
     /// <summary>Re-applies the preview morph without reloading the NPC -- after a slider edit in the
     /// Sliders tab -- and refreshes the live readouts.</summary>
@@ -1692,7 +1691,7 @@ public class VM_BodyTypeProfileEditor : VM
 
         try
         {
-            // Same SliderGroup == BodyTypeName match as the Key Vertices preset dropdown
+            // Same body-type fit (BodySlideSetting.FitsBodyType) as the Key Vertices preset dropdown
             // (VM_BodyTypeProfileEditor.RebuildFilteredPresets). SliderGroup is populated
             // at load time by SaveLoader → ImportBodySlides so both paths see the same
             // non-empty values.
@@ -2317,7 +2316,7 @@ public class VM_BodyTypeProfileEditor : VM
             }
             HeadlessMeasurementScan? headlessScan = WatchScanLive
                 ? null
-                : HeadlessMeasurementScan.TryCreate(viewer, profileModel, missing.Select(m => m.ph.AssociatedModel));
+                : HeadlessMeasurementScan.TryCreate(viewer, profileModel, missing.Select(m => m.ph.AssociatedModel.AsBodyType(profileModel.BodyTypeName)));
             if (!WatchScanLive && headlessScan == null)
             {
                 _logger?.LogMessage("BodyTypeProfile scan: headless measurement unavailable for the current scene "
@@ -2326,7 +2325,7 @@ public class VM_BodyTypeProfileEditor : VM
             }
             if (headlessScan != null)
             {
-                var rows = missing.Select(m => new HeadlessMeasurementScan.Row(m.ph.AssociatedModel, m.gender, m.weight, m.namesAllowlist)).ToList();
+                var rows = missing.Select(m => new HeadlessMeasurementScan.Row(m.ph.AssociatedModel.AsBodyType(profileModel.BodyTypeName), m.gender, m.weight, m.namesAllowlist)).ToList();
                 string cachedNote = reused > 0 ? $" ({reused} cached)" : "";
                 ScanStatus = $"Measuring {rows.Count} slice(s) headless{cachedNote}...";
                 var progress = new Progress<int>(n =>
@@ -2363,7 +2362,7 @@ public class VM_BodyTypeProfileEditor : VM
             foreach (var (ph, gender, weight, namesAllowlist) in headlessScan == null ? missing : new())
             {
                 if (ct.IsCancellationRequested) break;
-                var model = ph.AssociatedModel;
+                var model = ph.AssociatedModel.AsBodyType(profileModel.BodyTypeName);
 
                 // Mid-scan viewer-empty guard. The pre-flight at scan start ensured the
                 // viewer had a mesh, but the user can navigate off the editor tab during a
@@ -5108,14 +5107,14 @@ public class VM_BodyTypeProfileEditor : VM
         => GetBodySlidesMenu()?.GetHiddenAndDisabledPresetKeys() ?? new HashSet<(string, Gender)>();
 
     /// <summary>True when a profile scan for <paramref name="bodyType"/> measures this preset: it is not
-    /// hidden-and-disabled, and its SliderGroup matches the body type (any preset when the body type is
-    /// blank). The one predicate behind the scan's target list, the worklist slice resolver and the
+    /// hidden-and-disabled, and it fits the body type (<see cref="BodySlideSetting.FitsBodyType"/>: its SliderGroup
+    /// or one of its CompatibleBodyTypes; any preset when the body type is blank). The one predicate behind the scan's target list, the worklist slice resolver and the
     /// cache staleness checks, so that a scan can always clear what the checks report.</summary>
     internal static bool IsScanTarget(VM_BodySlidePlaceHolder? ph, string bodyType)
         => ph?.AssociatedModel != null
            && !ph.IsHiddenAndDisabled
            && (bodyType.Length == 0
-               || string.Equals(ph.AssociatedModel.SliderGroup, bodyType, StringComparison.OrdinalIgnoreCase));
+               || ph.AssociatedModel.FitsBodyType(bodyType));
 
     /// <summary>(Label, gender) of every preset a scan of a profile with <paramref name="bodyTypeName"/>
     /// measures (see <see cref="IsScanTarget"/>). Null when the BodySlides menu is unavailable or holds
