@@ -805,6 +805,7 @@ public class VM_BodyTypeProfileEditor : VM
 
     public void CopyInViewModelFromModel(Settings_OBody model)
     {
+        foreach (var oldProfile in Profiles) { oldProfile.Dispose(); }
         Profiles.Clear();
         AvailableBodyTypeNames.Clear();
         AvailableDescriptors.Clear();
@@ -1023,6 +1024,7 @@ public class VM_BodyTypeProfileEditor : VM
             }
             DetachPersonalState(existing);
             Profiles.Remove(existing);
+            existing.Dispose();
         }
 
         VM_BodyTypeProfile? vm = null;
@@ -5365,6 +5367,21 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
 {
     private readonly BodyTypeProfile _source;
 
+    // Kept so Dispose can unsubscribe: the editor (and its AvailableDescriptors) outlives every
+    // profile, so a handler left attached keeps each reloaded or replaced profile in memory.
+    private System.Collections.Specialized.NotifyCollectionChangedEventHandler? _availableDescriptorsChanged;
+
+    /// <summary>Unsubscribes from the editor's descriptor list, then disposes this profile's subscriptions.</summary>
+    public override void Dispose()
+    {
+        if (_availableDescriptorsChanged != null)
+        {
+            _parent.AvailableDescriptors.CollectionChanged -= _availableDescriptorsChanged;
+            _availableDescriptorsChanged = null;
+        }
+        base.Dispose();
+    }
+
     /// <summary>Hidden reference points of the body this profile is scanned on; no UI binds to these.</summary>
     internal List<BaseMeshAnchor> BaseMeshAnchors { get; set; } = new();
     private readonly VM_BodyTypeProfileEditor _parent;
@@ -5798,11 +5815,12 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
         // The Rules tab tree is driven by AvailableDescriptors (TemplateDescriptors). Rebuild
         // when descriptors are added/removed (e.g. the user uses the Add-from-tree command
         // or edits TemplateDescriptors in OBody Misc Settings).
-        _parent.AvailableDescriptors.CollectionChanged += (_, __) =>
+        _availableDescriptorsChanged = (_, __) =>
         {
             RebuildRuleTree();
             RefreshFilteredRules();
         };
+        _parent.AvailableDescriptors.CollectionChanged += _availableDescriptorsChanged;
 
         // Initial tree build: ctor's Rules-add loop preceded the CollectionChanged hook, so
         // populate the tree now from whatever's in place. The tree is empty until this fires.

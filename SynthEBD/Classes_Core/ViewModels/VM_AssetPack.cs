@@ -353,6 +353,7 @@ public class VM_AssetPack : VM, IHasAttributeGroupMenu, IDropTarget, IHasSubgrou
                 CurrentBodyGenSettings = reloadedVM.CurrentBodyGenSettings;
                 DefaultTemplateFK = reloadedVM.DefaultTemplateFK;
                 DefaultRecordTemplateAdditionalRacesPaths = reloadedVM.DefaultRecordTemplateAdditionalRacesPaths;
+                DistributionRules?.Dispose();
                 DistributionRules = reloadedVM.DistributionRules;
                 Gender = reloadedVM.Gender;
                 GroupName = reloadedVM.GroupName;
@@ -610,6 +611,10 @@ public class VM_AssetPack : VM, IHasAttributeGroupMenu, IDropTarget, IHasSubgrou
         {
             Subgroups.Add(_subgroupPlaceHolderFactory(sg, null, this, Subgroups));
         }
+        // The constructor already built a DistributionRules; dispose it before replacing it.
+        // Its descriptor menus subscribe to the long-lived OBody descriptor list, so an
+        // undisposed copy keeps this whole config alive after it is reloaded or removed.
+        DistributionRules?.Dispose();
         DistributionRules = _configDistributionRulesFactory(RaceGroupingEditor.RaceGroupings, this);
         DistributionRules.CopyInViewModelFromModel(model.DistributionRules, RaceGroupingEditor.RaceGroupings, this);
 
