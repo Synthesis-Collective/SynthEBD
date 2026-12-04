@@ -378,6 +378,14 @@ public class VM_SpecificNPCAssignment : VM, IHasForcedAssets, IHasSynthEBDGender
     public string ForcedBodySlide { get; set; } = "";
     public Dictionary<HeadPart.TypeEnum, VM_HeadPartAssignment> HeadParts { get; set; } = new();
 
+    /// <summary>Disposes this assignment's subscriptions and its head-part rows, which subscribe to
+    /// the Head Parts menu's long-lived lists.</summary>
+    public override void Dispose()
+    {
+        foreach (var headPart in HeadParts.Values) { headPart.Dispose(); }
+        base.Dispose();
+    }
+
     // UI Styling
     public string NameSearchStr { get; set; }
     public bool NameSearchCaseSensitive { get; set; } = false;

@@ -272,6 +272,16 @@ public class VM_BodyShapeDescriptorSelectionMenu : VM
         return false;
     }
 
+    /// <summary>Disposes this menu's subscriptions and every shell selector it owns. The shell
+    /// selectors subscribe to long-lived descriptor collections, so leaving them undisposed keeps
+    /// the whole menu (and whatever owns it) alive.</summary>
+    public override void Dispose()
+    {
+        foreach (var shell in DescriptorShells) { shell.Dispose(); }
+        CurrentlyDisplayedShell?.Dispose();
+        base.Dispose();
+    }
+
     /// <summary>Syncs the selectable shells to the tracked menu's categories (adding new, removing deleted) and refreshes the opposite-toggle links.</summary>
     public void UpdateShellList()
     {
@@ -290,6 +300,7 @@ public class VM_BodyShapeDescriptorSelectionMenu : VM
             }
             if (found == false)
             {
+                DescriptorShells[i].Dispose();
                 DescriptorShells.RemoveAt(i);
                 i--;
             }
@@ -599,6 +610,13 @@ public class VM_BodyShapeDescriptorShellSelector : VM, IHasAnnotationState
     public BodyShapeAnnotationState AnnotationState { get; set; } = BodyShapeAnnotationState.None;
     public SolidColorBrush TextColor { get; set; } = AnnotationColors.DefaultText;
 
+    /// <summary>Disposes this shell's subscriptions and its descriptor selectors.</summary>
+    public override void Dispose()
+    {
+        foreach (var selector in DescriptorSelectors) { selector.Dispose(); }
+        base.Dispose();
+    }
+
     /// <summary>Syncs the descriptor selectors to the tracked shell's descriptors (adding new, removing deleted).</summary>
     void UpdateDescriptorList()
     {
@@ -616,6 +634,7 @@ public class VM_BodyShapeDescriptorShellSelector : VM, IHasAnnotationState
             }
             if (found == false)
             {
+                DescriptorSelectors[i].Dispose();
                 DescriptorSelectors.RemoveAt(i);
                 i--;
             }

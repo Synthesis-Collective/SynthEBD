@@ -239,6 +239,18 @@ public class VM_Subgroup : VM
     public VM_BodyShapeDescriptorSelectionMenu AllowedBodySlideDescriptors { get; set; }
     public VM_BodyShapeDescriptorSelectionMenu DisallowedBodySlideDescriptors { get; set; }
     public VM_BodyShapeDescriptorSelectionMenu PrioritizedBodySlideDescriptors { get; set; }
+
+    /// <summary>Disposes this subgroup's subscriptions plus the descriptor menus and path menu it owns.</summary>
+    public override void Dispose()
+    {
+        AllowedBodyGenDescriptors?.Dispose();
+        DisallowedBodyGenDescriptors?.Dispose();
+        AllowedBodySlideDescriptors?.Dispose();
+        DisallowedBodySlideDescriptors?.Dispose();
+        PrioritizedBodySlideDescriptors?.Dispose();
+        PathsMenu?.Dispose();
+        base.Dispose();
+    }
     public NPCWeightRange WeightRange { get; set; } = new();
 
     //UI-related

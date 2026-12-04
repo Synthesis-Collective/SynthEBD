@@ -85,6 +85,10 @@ namespace SynthEBD
                  if (t.Previous != null && t.Previous.AssociatedViewModel != null)
                  {
                      t.Previous.AssociatedModel = t.Previous.AssociatedViewModel.DumpToModel();
+                     // The editor's descriptor menus and BodyGen-config subscriptions would
+                     // otherwise keep every head part the user has clicked alive.
+                     t.Previous.AssociatedViewModel.Dispose();
+                     t.Previous.AssociatedViewModel = null;
                  }
 
                  if (t.Current != null)

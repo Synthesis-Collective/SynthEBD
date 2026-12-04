@@ -143,7 +143,11 @@ public class MainModule : Autofac.Module
         // Every viewer SynthEBD creates gets the body-shape tooling (BodySlide morphs, key-vertex
         // picking, measurement overlays) attached at construction, so its views can bind to it
         // through HostData from the first frame.
-        builder.RegisterType<VM_CharacterViewer>().AsSelf()
+        //
+        // ExternallyOwned here and on the transient view models below: Autofac otherwise keeps
+        // every disposable it creates from the root container until the container is disposed,
+        // which for the UI is never. Each owner disposes what it creates instead.
+        builder.RegisterType<VM_CharacterViewer>().AsSelf().ExternallyOwned()
             .OnActivated(e => BodyShapeViewerExtension.Attach(e.Instance,
                 e.Context.Resolve<BodySlideDeformer>(),
                 e.Context.Resolve<BodyTriFileParser>(),
@@ -160,7 +164,7 @@ public class MainModule : Autofac.Module
         // BodySlide Compare window VM. Transient (NOT SingleInstance): each Compare window
         // owns two live VM_CharacterViewer instances with their own GL contexts and disposes
         // them on close, so a shared instance would hand a second window two dead viewers.
-        builder.RegisterType<VM_BodySlideCompare>().AsSelf();
+        builder.RegisterType<VM_BodySlideCompare>().AsSelf().ExternallyOwned();
 
         // SynthEBD-side helpers for the viewer-host extension methods
         // (CharacterViewerSynthEbdExtensions). SynthEbdOsdLoader replaces the
@@ -255,74 +259,74 @@ public class MainModule : Autofac.Module
 
         // Non-singletons
         //UI
-        builder.RegisterType<VM_AssetPack>().AsSelf().AsImplementedInterfaces();
-        builder.RegisterType<VM_AssetPresenter>().AsSelf();
-        builder.RegisterType<VM_AssetPackMiscMenu>().AsSelf();
-        builder.RegisterType<VM_AssetPackDirectReplacerMenu>().AsSelf();
-        builder.RegisterType<VM_AssetReplacerGroup>().AsSelf();
-        builder.RegisterType<VM_SubgroupPlaceHolder>().AsSelf();
-        builder.RegisterType<VM_Subgroup>().AsSelf();
-        builder.RegisterType<VM_SpecificNPCAssignment>().AsSelf();
-        builder.RegisterType<VM_ConsistencyAssignment>().AsSelf();
-        builder.RegisterType<VM_AttributeGroupMenu>().AsSelf();
-        builder.RegisterType<VM_AttributeGroup>().AsSelf();
-        builder.RegisterType<VM_BodyGenConfig>().AsSelf();
-        builder.RegisterType<VM_BodyGenGroupMappingMenu>().AsSelf();
-        builder.RegisterType<VM_BodyGenRacialMapping>().AsSelf();
-        builder.RegisterType<VM_BodyGenTemplateMenu>().AsSelf();
-        builder.RegisterType<VM_BodyGenTemplate>().AsSelf();
-        builder.RegisterType<VM_BodySlideExchange>().AsSelf();
-        builder.RegisterType<VM_HeightConfig>().AsSelf();
-        builder.RegisterType<VM_HeightAssignment>().AsSelf();
-        builder.RegisterType<VM_HeadPartPlaceHolder>().AsSelf();
-        builder.RegisterType<VM_HeadPart>().AsSelf();
-        builder.RegisterType<VM_HeadPartList>().AsSelf();
-        builder.RegisterType<VM_HeadPartAssignment>().AsSelf();
-        builder.RegisterType<VM_HeadPartCategoryRules>().AsSelf();
-        builder.RegisterType<VM_ConfigDistributionRules>().AsSelf();
-        builder.RegisterType<VM_BodyShapeDescriptor>().AsSelf();
-        builder.RegisterType<VM_BodyShapeDescriptorShell>().AsSelf();
-        builder.RegisterType<VM_BodyShapeDescriptorRules>().AsSelf();
-        builder.RegisterType<VM_BodyShapeDescriptorCreationMenu>().AsSelf();
-        builder.RegisterType<VM_BodyShapeDescriptorSelectionMenu>().AsSelf();
-        builder.RegisterType<VM_BodySlidePlaceHolder>().AsSelf();
-        builder.RegisterType<VM_BodySlideSetting>().AsSelf();
-        builder.RegisterType<VM_FilePathReplacementMenu>().AsSelf();
-        builder.RegisterType<VM_FilePathReplacement>().AsSelf();
-        builder.RegisterType<VM_NPCAttribute>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeShell>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeClass>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeCustom>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeFaceTexture>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeFactions>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeGroup>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeKeyword>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeMisc>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeMod>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeNPC>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeRace>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeSubExpression>().AsSelf();
-        builder.RegisterType<VM_NPCAttributeVoiceType>().AsSelf();
-        builder.RegisterType<VM_AttributeWeightModifier>().AsSelf();
-        builder.RegisterType<VM_AttributeValidator>().AsSelf();
-        builder.RegisterType<VM_Manifest>().AsSelf();
-        builder.RegisterType<VM_BlockedNPCPlaceHolder>().AsSelf();
-        builder.RegisterType<VM_BlockedNPC>().AsSelf();
-        builder.RegisterType<VM_BlockedPluginPlaceHolder>().AsSelf();
-        builder.RegisterType<VM_BlockedPlugin>().AsSelf();
-        builder.RegisterType<VM_RaceGroupingEditor>().AsSelf();
-        builder.RegisterType<VM_RaceGrouping>().AsSelf();
-        builder.RegisterType<VM_RaceAlias>().AsSelf();
-        builder.RegisterType<VM_LinkedNPCGroup>().AsSelf();
-        builder.RegisterType<VM_SpecificNPCAssignmentPlaceHolder>().AsSelf();
-        builder.RegisterType<VM_SpecificNPCAssignment.VM_MixInSpecificAssignment>().AsSelf();
-        builder.RegisterType<VM_DrafterArchiveContainer>().AsSelf();
-        builder.RegisterType<VM_7ZipInterface>().AsSelf();
-        builder.RegisterType<VM_AdditionalRecordTemplate>().AsSelf();
-        builder.RegisterType<VM_PositionalSubgroupContainerCollection>().AsSelf();
-        builder.RegisterType<VM_ConfigPathRemapper>().AsSelf();
-        builder.RegisterType<VM_ConfigInstaller>().AsSelf();
-        builder.RegisterType<VM_DestinationFolderSelector>().AsSelf();
+        builder.RegisterType<VM_AssetPack>().AsSelf().AsImplementedInterfaces().ExternallyOwned();
+        builder.RegisterType<VM_AssetPresenter>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AssetPackMiscMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AssetPackDirectReplacerMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AssetReplacerGroup>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_SubgroupPlaceHolder>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_Subgroup>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_SpecificNPCAssignment>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_ConsistencyAssignment>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AttributeGroupMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AttributeGroup>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyGenConfig>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyGenGroupMappingMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyGenRacialMapping>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyGenTemplateMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyGenTemplate>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodySlideExchange>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeightConfig>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeightAssignment>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeadPartPlaceHolder>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeadPart>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeadPartList>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeadPartAssignment>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_HeadPartCategoryRules>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_ConfigDistributionRules>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyShapeDescriptor>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyShapeDescriptorShell>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyShapeDescriptorRules>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyShapeDescriptorCreationMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodyShapeDescriptorSelectionMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodySlidePlaceHolder>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BodySlideSetting>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_FilePathReplacementMenu>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_FilePathReplacement>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttribute>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeShell>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeClass>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeCustom>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeFaceTexture>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeFactions>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeGroup>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeKeyword>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeMisc>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeMod>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeNPC>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeRace>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeSubExpression>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_NPCAttributeVoiceType>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AttributeWeightModifier>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AttributeValidator>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_Manifest>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BlockedNPCPlaceHolder>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BlockedNPC>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BlockedPluginPlaceHolder>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_BlockedPlugin>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_RaceGroupingEditor>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_RaceGrouping>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_RaceAlias>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_LinkedNPCGroup>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_SpecificNPCAssignmentPlaceHolder>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_SpecificNPCAssignment.VM_MixInSpecificAssignment>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_DrafterArchiveContainer>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_7ZipInterface>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_AdditionalRecordTemplate>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_PositionalSubgroupContainerCollection>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_ConfigPathRemapper>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_ConfigInstaller>().AsSelf().ExternallyOwned();
+        builder.RegisterType<VM_DestinationFolderSelector>().AsSelf().ExternallyOwned();
         builder.RegisterType<RemappedPath>().AsSelf();
 
         // DTOs with factories

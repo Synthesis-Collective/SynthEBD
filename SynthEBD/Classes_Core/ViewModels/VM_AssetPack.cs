@@ -181,6 +181,10 @@ public class VM_AssetPack : VM, IHasAttributeGroupMenu, IDropTarget, IHasSubgrou
              if (t.Previous != null && t.Previous.AssociatedViewModel != null)
              {
                  t.Previous.AssociatedModel = t.Previous.AssociatedViewModel.DumpViewModelToModel();
+                 // The editor's descriptor menus subscribe to long-lived descriptor lists and
+                 // would otherwise keep every subgroup the user has clicked alive.
+                 t.Previous.AssociatedViewModel.Dispose();
+                 t.Previous.AssociatedViewModel = null;
              }
 
              if (t.Current != null)
@@ -468,6 +472,15 @@ public class VM_AssetPack : VM, IHasAttributeGroupMenu, IDropTarget, IHasSubgrou
     public VM_AssetPackMiscMenu MiscMenu { get; set; }
     public ObservableCollection<VM_AssetPack> ParentCollection { get; set; }
     public VM_Subgroup DisplayedSubgroup { get; set; }
+
+    /// <summary>Disposes this config's subscriptions, the subgroup open in its editor, and its
+    /// distribution rules (whose descriptor menus subscribe to the long-lived descriptor lists).</summary>
+    public override void Dispose()
+    {
+        DisplayedSubgroup?.Dispose();
+        DistributionRules?.Dispose();
+        base.Dispose();
+    }
     public VM_SubgroupPlaceHolder SelectedPlaceHolder { get; set; }
     public RelayCommand RemoveAssetPackConfigFile { get; }
     public RelayCommand AddSubgroup { get; }
@@ -527,6 +540,9 @@ public class VM_AssetPack : VM, IHasAttributeGroupMenu, IDropTarget, IHasSubgrou
             return;
         }
 
+        // Release the old configs before dropping them; otherwise their descriptor menus keep
+        // every config from before the reload in memory.
+        foreach (var old in texMesh.AssetPacks) { old.Dispose(); }
         texMesh.AssetPacks.Clear();
         for (int i = 0; i < assetPacks.Count; i++)
         {

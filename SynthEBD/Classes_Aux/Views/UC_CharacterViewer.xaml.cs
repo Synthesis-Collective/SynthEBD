@@ -84,6 +84,22 @@ public partial class UC_CharacterViewer : UserControl
                 if (_testShortcutWindow != null)
                     _testShortcutWindow.PreviewKeyDown += OnTestShortcutKeyDown;
             }
+
+            // Release this control's GL context when a secondary window (e.g. BodySlide
+            // Compare) closes. Nothing else disposes the GLWpfControl, and its native window
+            // stays rooted by GLFW's static callbacks, so each open/close of such a window
+            // would otherwise leak a whole GL context. The main window is skipped: it only
+            // closes when the app exits, and hooking its Closed event would keep every
+            // control WPF discards on navigation alive until then.
+            if (_closeHookWindow == null)
+            {
+                var host = Window.GetWindow(this);
+                if (host != null && !ReferenceEquals(host, Application.Current?.MainWindow))
+                {
+                    _closeHookWindow = host;
+                    host.Closed += OnHostWindowClosed;
+                }
+            }
         };
 
         // Place the gizmo cluster in the bottom-left once the overlay Canvas has a real
@@ -137,6 +153,52 @@ public partial class UC_CharacterViewer : UserControl
 
     private VM_CharacterViewer? _vm;
     private bool _glStarted;
+
+    // Which control last rendered for each viewer VM. WPF re-creates this control on every
+    // navigation back to a page that hosts it and simply drops the old one, whose GL context
+    // nothing ever disposes. When a new control takes over a VM, it uses this map to release
+    // the previous control's context (see ReleaseGlIfAbandoned).
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VM_CharacterViewer, UC_CharacterViewer> _glOwnerByVm = new();
+    private bool _registeredAsGlOwner;
+    private Window? _closeHookWindow;
+
+    /// <summary>Host window closed: release the GL context once the window's own Closed
+    /// handlers (which dispose the view model, freeing its GL objects while the context is
+    /// still alive) have run.</summary>
+    private void OnHostWindowClosed(object? sender, EventArgs e)
+    {
+        if (_closeHookWindow != null)
+        {
+            _closeHookWindow.Closed -= OnHostWindowClosed;
+            _closeHookWindow = null;
+        }
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ReleaseGl("host window closed")));
+    }
+
+    /// <summary>A newer control has taken over this control's VM. Release this control's GL
+    /// context unless it is still on screen. Deferred so it never runs inside the new
+    /// control's render callback.</summary>
+    private void ReleaseGlIfAbandoned()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            if (IsLoaded) return;
+            ReleaseGl("replaced by a newer viewer control");
+        }));
+    }
+
+    /// <summary>Disposes the GLWpfControl's native context. GLWpfControl allows Start() again
+    /// after Dispose(), so if WPF ever shows this control again, Loaded -> TryStartGl starts a
+    /// fresh context and the first-render path rebinds the VM to it.</summary>
+    private void ReleaseGl(string reason)
+    {
+        if (!_glStarted || _glFailed) return;
+        GlControl.Dispose();
+        _glStarted = false;
+        _firstRenderLogged = false;
+        _registeredAsGlOwner = false;
+        _vm?.LogViewerDiagnostic("UC_CharacterViewer #" + _instanceId + " released GL context (" + reason + ")");
+    }
     // Latched true if GlControl.Start() throws — the OpenGL driver lacks WGL_NV_DX_interop
     // (Wine/Proton, a VM's virtual GPU, an RDP session, some legacy drivers). This is an
     // unrecoverable environment limitation, not a transient error, so once it trips we drop
@@ -777,6 +839,16 @@ public partial class UC_CharacterViewer : UserControl
         if (!_vm.IsGlInitialized)
         {
             _vm.InitializeGl(ModuleResourceLocator.ShaderDirectory);
+        }
+
+        // Take over as this VM's GL owner and release the context of the control WPF
+        // discarded, if any (see _glOwnerByVm).
+        if (!_registeredAsGlOwner)
+        {
+            _registeredAsGlOwner = true;
+            if (_glOwnerByVm.TryGetValue(_vm, out var previousOwner) && !ReferenceEquals(previousOwner, this))
+                previousOwner.ReleaseGlIfAbandoned();
+            _glOwnerByVm.AddOrUpdate(_vm, this);
         }
 
         // Process any pending scene setup (mesh upload, texture loading)

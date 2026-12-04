@@ -38,6 +38,13 @@ public class VM_FilePathReplacementMenu : VM
     }
     public ObservableCollection<VM_FilePathReplacement> Paths { get; set; } = new();
 
+    /// <summary>Disposes this menu's subscriptions and its path rows.</summary>
+    public override void Dispose()
+    {
+        foreach (var path in Paths) { path.Dispose(); }
+        base.Dispose();
+    }
+
     public VM_Subgroup ParentSubgroup { get; set; }
     public bool SetExplicitReferenceNPC { get; set; }
     public FormKey ReferenceNPCFK { get; set; } = new();

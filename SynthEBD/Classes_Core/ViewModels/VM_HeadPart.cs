@@ -118,6 +118,18 @@ namespace SynthEBD
         public VM_BodyShapeDescriptorSelectionMenu AllowedBodyGenDescriptorsFemale { get; set; }
         public VM_BodyShapeDescriptorSelectionMenu DisallowedBodyGenDescriptorsFemale { get; set; }
 
+        /// <summary>Disposes this head part's subscriptions plus the descriptor menus it owns.</summary>
+        public override void Dispose()
+        {
+            AllowedBodySlideDescriptors?.Dispose();
+            DisallowedBodySlideDescriptors?.Dispose();
+            AllowedBodyGenDescriptorsMale?.Dispose();
+            DisallowedBodyGenDescriptorsMale?.Dispose();
+            AllowedBodyGenDescriptorsFemale?.Dispose();
+            DisallowedBodyGenDescriptorsFemale?.Dispose();
+            base.Dispose();
+        }
+
         public HeadPartSetting AssociatedModel { get; set; }
         public VM_HeadPartPlaceHolder AssociatedPlaceHolder { get; }
 

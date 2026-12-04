@@ -16,14 +16,26 @@ public class TitleBarThemingBehavior : Behavior<Window>
     {
         base.OnAttached();
         AssociatedObject.SourceInitialized += OnSourceInitialized;
+        AssociatedObject.Closed += OnClosed;
         ThemeManager.ThemeChanged += OnThemeChanged;
     }
 
     protected override void OnDetaching()
     {
-        AssociatedObject.SourceInitialized -= OnSourceInitialized;
-        ThemeManager.ThemeChanged -= OnThemeChanged;
+        Unsubscribe();
         base.OnDetaching();
+    }
+
+    // WPF never detaches a behavior when its window closes, so OnDetaching does not run then.
+    // ThemeChanged is static: without this, every closed window stays in memory for the rest
+    // of the session.
+    private void OnClosed(object? sender, EventArgs e) => Unsubscribe();
+
+    private void Unsubscribe()
+    {
+        AssociatedObject.SourceInitialized -= OnSourceInitialized;
+        AssociatedObject.Closed -= OnClosed;
+        ThemeManager.ThemeChanged -= OnThemeChanged;
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)

@@ -538,6 +538,14 @@ public class VM_BodySlideSetting : VM
         return _placeHolderFactory(model, parentCollection);
     }
 
+    /// <summary>Disposes this preset's subscriptions, its viewer and its weight slots (with their
+    /// descriptor menus, which otherwise stay subscribed to the long-lived descriptor list).</summary>
+    public override void Dispose()
+    {
+        foreach (var slot in WeightSlots) { slot.Dispose(); }
+        base.Dispose();
+    }
+
     private VM_BodySlideWeightSlot CreateSlot(int weight, HashSet<AnnotatedDescriptorSignature> descriptors, IEnumerable<string>? manualCategories = null)
     {
         var menu = _descriptorSelectionFactory(_bodyShapeDescriptors, _raceGroupingVMs, ParentMenuVM, false, DescriptorMatchMode.Any, false);
@@ -974,4 +982,11 @@ public class VM_BodySlideWeightSlot : VM
     /// <summary>Names the categories Auto-Annotation couldn't assign in this slot because the preset
     /// hasn't been scanned for the measurements they need; empty when every category was evaluated.</summary>
     public string UnevaluableCategories { get; set; } = "";
+
+    /// <summary>Disposes the slot's subscriptions and the descriptor menu it owns.</summary>
+    public override void Dispose()
+    {
+        DescriptorsSelectionMenu.Dispose();
+        base.Dispose();
+    }
 }

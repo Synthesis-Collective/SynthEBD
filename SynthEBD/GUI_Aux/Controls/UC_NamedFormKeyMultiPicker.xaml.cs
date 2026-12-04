@@ -25,23 +25,36 @@ public partial class UC_NamedFormKeyMultiPicker : UserControl
 
         // The embedded picker acts as an "add" field: committing a record appends it and resets
         // the field for the next entry.
-        var formKeyDescriptor = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
-            UC_NamedFormKeyPicker.FormKeyProperty, typeof(UC_NamedFormKeyPicker));
-        formKeyDescriptor.AddValueChanged(EntryPicker, (_, _) =>
+        // Hooked on Loaded and removed on Unloaded: AddValueChanged keeps the handler in a
+        // static table, so a handler that is never removed keeps this control (and whatever
+        // it is bound to) in memory for the rest of the session.
+        Loaded += (_, _) =>
         {
-            if (_suppressEntryHandling || EntryPicker.FormKey.IsNull)
-            {
-                return;
-            }
-            var added = EntryPicker.FormKey;
-            if (FormKeys != null && !FormKeys.Contains(added))
-            {
-                FormKeys.Add(added);
-            }
-            _suppressEntryHandling = true;
-            EntryPicker.FormKey = FormKey.Null;
-            _suppressEntryHandling = false;
-        });
+            // Remove first: WPF can raise Loaded more than once without an Unloaded between.
+            FormKeyDescriptor.RemoveValueChanged(EntryPicker, OnEntryPickerValueChanged);
+            FormKeyDescriptor.AddValueChanged(EntryPicker, OnEntryPickerValueChanged);
+        };
+        Unloaded += (_, _) => FormKeyDescriptor.RemoveValueChanged(EntryPicker, OnEntryPickerValueChanged);
+    }
+
+    private static readonly System.ComponentModel.DependencyPropertyDescriptor FormKeyDescriptor =
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
+            UC_NamedFormKeyPicker.FormKeyProperty, typeof(UC_NamedFormKeyPicker));
+
+    private void OnEntryPickerValueChanged(object? sender, EventArgs e)
+    {
+        if (_suppressEntryHandling || EntryPicker.FormKey.IsNull)
+        {
+            return;
+        }
+        var added = EntryPicker.FormKey;
+        if (FormKeys != null && !FormKeys.Contains(added))
+        {
+            FormKeys.Add(added);
+        }
+        _suppressEntryHandling = true;
+        EntryPicker.FormKey = FormKey.Null;
+        _suppressEntryHandling = false;
     }
 
     public ObservableCollection<RecordDisplayData> EntryDisplays { get; } = new();

@@ -22,23 +22,36 @@ public partial class UC_ModKeyMultiPicker : UserControl
 
         // The embedded picker acts as an "add" field: committing a plugin appends it and resets the
         // field for the next entry.
-        var modKeyDescriptor = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
-            UC_ModKeyPicker.ModKeyProperty, typeof(UC_ModKeyPicker));
-        modKeyDescriptor.AddValueChanged(EntryPicker, (_, _) =>
+        // Hooked on Loaded and removed on Unloaded: AddValueChanged keeps the handler in a
+        // static table, so a handler that is never removed keeps this control (and whatever
+        // it is bound to) in memory for the rest of the session.
+        Loaded += (_, _) =>
         {
-            if (_suppressEntryHandling || EntryPicker.ModKey.IsNull)
-            {
-                return;
-            }
-            var added = EntryPicker.ModKey;
-            if (ModKeys != null && !ModKeys.Contains(added))
-            {
-                ModKeys.Add(added);
-            }
-            _suppressEntryHandling = true;
-            EntryPicker.ModKey = ModKey.Null;
-            _suppressEntryHandling = false;
-        });
+            // Remove first: WPF can raise Loaded more than once without an Unloaded between.
+            ModKeyDescriptor.RemoveValueChanged(EntryPicker, OnEntryPickerValueChanged);
+            ModKeyDescriptor.AddValueChanged(EntryPicker, OnEntryPickerValueChanged);
+        };
+        Unloaded += (_, _) => ModKeyDescriptor.RemoveValueChanged(EntryPicker, OnEntryPickerValueChanged);
+    }
+
+    private static readonly System.ComponentModel.DependencyPropertyDescriptor ModKeyDescriptor =
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
+            UC_ModKeyPicker.ModKeyProperty, typeof(UC_ModKeyPicker));
+
+    private void OnEntryPickerValueChanged(object? sender, EventArgs e)
+    {
+        if (_suppressEntryHandling || EntryPicker.ModKey.IsNull)
+        {
+            return;
+        }
+        var added = EntryPicker.ModKey;
+        if (ModKeys != null && !ModKeys.Contains(added))
+        {
+            ModKeys.Add(added);
+        }
+        _suppressEntryHandling = true;
+        EntryPicker.ModKey = ModKey.Null;
+        _suppressEntryHandling = false;
     }
 
     public static readonly DependencyProperty ModKeysProperty = DependencyProperty.Register(

@@ -123,6 +123,17 @@ public class VM_ConfigDistributionRules : VM, IProbabilityWeighted
     public VM_BodyShapeDescriptorSelectionMenu AllowedBodySlideDescriptors { get; set; }
     public VM_BodyShapeDescriptorSelectionMenu DisallowedBodySlideDescriptors { get; set; }
     public VM_BodyShapeDescriptorSelectionMenu PrioritizedBodySlideDescriptors { get; set; }
+
+    /// <summary>Disposes these rules' subscriptions plus the descriptor menus they own.</summary>
+    public override void Dispose()
+    {
+        AllowedBodyGenDescriptors?.Dispose();
+        DisallowedBodyGenDescriptors?.Dispose();
+        AllowedBodySlideDescriptors?.Dispose();
+        DisallowedBodySlideDescriptors?.Dispose();
+        PrioritizedBodySlideDescriptors?.Dispose();
+        base.Dispose();
+    }
     public NPCWeightRange WeightRange { get; set; } = new();
 
     //UI-related
