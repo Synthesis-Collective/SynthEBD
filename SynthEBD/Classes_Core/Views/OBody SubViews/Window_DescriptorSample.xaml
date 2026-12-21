@@ -20,6 +20,12 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <local:UiModeToVisibilityConverter x:Key="UiModeVisibility"/>
+        <local:InvertableBooleanToVisibilityConverter x:Key="InvBoolToVis"/>
+
+        <!-- A live cell's miniature 3D viewport (see LiveTileHost). -->
+        <DataTemplate x:Key="LiveTileTemplate" DataType="{x:Type local:VM_LiveTile}">
+            <local:UC_LiveTileViewport/>
+        </DataTemplate>
 
         <!-- Same rotating dashed ring as Show Spread's pending render (Window_BodyTypeSpread.xaml). -->
         <Style x:Key="SampleSpinnerStyle" TargetType="Ellipse">
@@ -78,8 +84,13 @@
                                    local:DocTooltip.Key="DescriptorSample.OtherValues"/>
                     </StackPanel>
                     <!-- Top-aligned: a cell's extra label line must not shift its images out of line with its row. -->
-                    <UniformGrid Columns="2" Cursor="Hand" Background="Transparent" VerticalAlignment="Top"
-                                 Height="{Binding DataContext.CellImageHeight, RelativeSource={RelativeSource AncestorType=Window}}"
+                    <Grid VerticalAlignment="Top"
+                          Height="{Binding DataContext.CellImageHeight, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <!-- Live Tile: one 3D viewport replaces both images (right-click the cell). -->
+                    <ContentControl Content="{Binding LiveSlot.Tile}" ContentTemplate="{StaticResource LiveTileTemplate}"
+                                    Visibility="{Binding LiveSlot.IsLive, Converter={StaticResource BoolToVis}}"/>
+                    <UniformGrid Columns="2" Cursor="Hand" Background="Transparent"
+                                 Visibility="{Binding LiveSlot.IsLive, Converter={StaticResource InvBoolToVis}, ConverterParameter=Inverted}"
                                  local:DocTooltip.Key="DescriptorSample.Cell">
                         <UniformGrid.InputBindings>
                             <MouseBinding MouseAction="LeftClick" Command="{Binding LoadInViewerCommand}"/>
@@ -102,6 +113,7 @@
                                        Visibility="{Binding IsSideFailed, Converter={StaticResource BoolToVis}}"/>
                         </Grid>
                     </UniformGrid>
+                    </Grid>
                 </DockPanel>
             </Border>
         </DataTemplate>
@@ -163,6 +175,13 @@
                     local:DocTooltip.Key="DescriptorSample.CopyOrder"/>
             <TextBlock Text="{Binding CopyStatus}" VerticalAlignment="Center" Margin="0,0,14,0"
                        Foreground="{DynamicResource SecondaryForeground}"/>
+            <Button Content="{Binding LiveTiles.ToggleAllLabel}" Command="{Binding LiveTiles.ToggleAllCommand}"
+                    MinWidth="34" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
+                    local:DocTooltip.Key="BodyTypeSpread.LiveTilesToggleAll"/>
+            <ToggleButton Content="Lock 3D View" IsChecked="{Binding LiveTiles.SyncGroup.IsLocked}"
+                          Padding="6,2" VerticalAlignment="Center" Margin="0,0,14,0"
+                          Visibility="{Binding LiveTiles.ShowLockToggle, Converter={StaticResource BoolToVis}}"
+                          local:DocTooltip.Key="BodyTypeSpread.LockLiveTiles"/>
             <TextBlock Text="{Binding RenderStatus}" FontStyle="Italic" VerticalAlignment="Center"
                        Foreground="{DynamicResource SecondaryForeground}"/>
         </WrapPanel>
@@ -173,7 +192,8 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       PreviewMouseWheel="OnCellsPreviewMouseWheel"
-                      local:PresetCopyMenu.IsEnabled="True">
+                      local:PresetCopyMenu.IsEnabled="True"
+                      local:UC_LiveTileViewport.SyncGroup="{Binding LiveTiles.SyncGroup}">
             <!-- Drag-and-drop reordering is live only in the Free sort mode. -->
             <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource SampleCellTemplate}"
                           dd:DragDrop.IsDragSource="{Binding IsFreeOrder}"

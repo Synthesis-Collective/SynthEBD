@@ -68,6 +68,7 @@ public class VM_DescriptorSample : VM, IDropTarget
         Gender gender,
         SceneInputsSnapshot scene,
         VM_CharacterViewer renderSettingsSource,
+        Func<VM_CharacterViewer> characterViewerFactory,
         Func<string, BodySlideSetting?> presetLookup,
         Logger logger)
     {
@@ -112,6 +113,9 @@ public class VM_DescriptorSample : VM, IDropTarget
 
         _renderer = new SpreadThumbnailRenderer(profile, scene, renderSettingsSource, presetLookup, logger,
             "Show Sample", WantedKeys, ApplyImagesAndPump);
+        LiveTiles = new LiveTileHost(characterViewerFactory, scene, renderSettingsSource, presetLookup, _renderer,
+            () => ShowBack ? SpreadThumbnailRenderer.BackAzimuth : SpreadThumbnailRenderer.FrontAzimuth, CurrentOverlay,
+            () => Cells.Select(c => c.LiveSlot), logger, "Show Sample");
 
         PrevPageCommand = new RelayCommand(canExecute: _ => PageIndex > 0, execute: _ => GoToPage(PageIndex - 1));
         NextPageCommand = new RelayCommand(canExecute: _ => PageIndex < PageCount - 1, execute: _ => GoToPage(PageIndex + 1));
@@ -149,6 +153,10 @@ public class VM_DescriptorSample : VM, IDropTarget
         this.WhenAnyValue(x => x.ShowBack, x => x.ShowMeasurements)
             .Skip(1)
             .Subscribe(_ => ApplyImagesAndPump())
+            .DisposeWith(this);
+        this.WhenAnyValue(x => x.ShowMeasurements)
+            .Skip(1)
+            .Subscribe(_ => LiveTiles.RefreshOverlays())
             .DisposeWith(this);
 
         // Resolution: re-render everything at the new size and remember it for the other image windows.
@@ -224,6 +232,9 @@ public class VM_DescriptorSample : VM, IDropTarget
     public bool ShowValues { get; set; }
 
     public ObservableCollection<VM_DescriptorSampleCell> Cells { get; } = new();
+
+    /// <summary>Live Tile support: per-cell 3D viewports, the 3D / 2D toggle and Lock 3D View.</summary>
+    public LiveTileHost LiveTiles { get; }
 
     public int PageIndex { get; private set; }
     public int PageCount { get; private set; } = 1;
@@ -372,6 +383,8 @@ public class VM_DescriptorSample : VM, IDropTarget
         if (from < 0) return;
         int to = AnnotationPanelLayout.MoveTarget(from, dropInfo.InsertIndex, Cells.Count);
         if (to == from) return;
+        // Moving a cell detaches its container: release its live tile first.
+        cell.LiveSlot.MakeStatic();
         Cells.Move(from, to);
         var entry = _ordered[from];
         _ordered.RemoveAt(from);
@@ -394,6 +407,7 @@ public class VM_DescriptorSample : VM, IDropTarget
         _pageStart = start;
         PageText = $"Page {PageIndex + 1} / {PageCount}";
 
+        LiveTiles.ReleaseAll();
         Cells.Clear();
         foreach (var entry in _ordered.Skip(start).Take(count))
         {
@@ -402,6 +416,7 @@ public class VM_DescriptorSample : VM, IDropTarget
             Cells.Add(new VM_DescriptorSampleCell(entry.Slice.PresetLabel, entry.Slice.Gender, entry.Slice.Weight, entry.Value,
                 AnnotationPanelLayout.FormatOtherValues(values, Value), this));
         }
+        LiveTiles.UpdateToggleAllLabel();
         RefreshCaptions();
         ApplyImagesAndPump();
     }
@@ -497,6 +512,7 @@ public class VM_DescriptorSample : VM, IDropTarget
     public override void Dispose()
     {
         _editor.PresetHiddenAndDisabled -= OnPresetHiddenAndDisabled;
+        LiveTiles.Dispose();
         _renderer.Dispose();
         base.Dispose();
     }
@@ -517,7 +533,16 @@ public class VM_DescriptorSampleCell : VM
         LoadInViewerFreeCommand = new RelayCommand(_ => parent.IsFreeOrder, _ => parent.LoadInEditorViewer(this));
         HideAndDisableCommand = new RelayCommand(_ => true, _ => parent.HideAndDisablePreset(this));
         OpenIn3DCommand = new RelayCommand(_ => true, _ => parent.OpenInCompare(this));
+        // A plain click on a live tile loads it like a click on the images; in free order loading
+        // takes a double-click, which a live tile doesn't pass on, so there it does nothing.
+        LiveSlot = parent.LiveTiles.CreateSlot(presetLabel, weight, () =>
+        {
+            if (!parent.IsFreeOrder) parent.LoadInEditorViewer(this);
+        });
     }
+
+    /// <summary>This cell's Live Tile state (images vs a 3D viewport).</summary>
+    public LiveTileSlot LiveSlot { get; }
 
     public string PresetLabel { get; }
     public Gender Gender { get; }

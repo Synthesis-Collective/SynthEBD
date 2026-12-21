@@ -53,7 +53,7 @@ public static partial class UiDocs
             motivation: "A preset that qualifies for several values may look out of place in any one of them; this tells you an overlap is why, and points at rules that may be too loose.");
 
         Add("DescriptorSample.Cell",
-            layperson: "One preset at the weight it was picked at. Click the images to load it into the editor's viewer. Hold Ctrl and turn the mouse wheel to make every preset bigger or smaller.",
+            layperson: "One preset at the weight it was picked at. Click the images to load it into the editor's viewer. Hold Ctrl and turn the mouse wheel to make every preset bigger or smaller. Right-click it and choose Make Live Tile to turn its images into a small 3D view you can rotate (left-drag), move (middle-drag) and zoom (wheel) in place.",
             technical: "Same cell as the annotation Panel without the value toggles: front (or back) and side offscreen renders with one fixed whole-body camera, so sizes are comparable across cells. Ctrl + wheel scales every cell by 10% per notch (0.5x to 3x). In Free mode a single click starts a drag, so loading takes a double-click.",
             motivation: "The images are what is being judged; the live viewer is there for a closer look when a thumbnail isn't enough.");
     }

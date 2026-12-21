@@ -72,7 +72,7 @@ public static partial class UiDocs
             motivation: "A panel is usually one focused judging round - a worklist or an evenly spaced ladder. Copying only that round keeps it separate from earlier verdicts when checking a rule against it.");
 
         Add("AnnotationPanel.Cell",
-            layperson: "One body at the weight it was measured at. Click the images to load it into the editor's viewer to rotate and inspect. Hold Ctrl and turn the mouse wheel to make every body bigger or smaller.",
+            layperson: "One body at the weight it was measured at. Click the images to load it into the editor's viewer to rotate and inspect. Hold Ctrl and turn the mouse wheel to make every body bigger or smaller. Right-click it and choose Make Live Tile to turn its images into a small 3D view you can rotate (left-drag), move (middle-drag) and zoom (wheel) in place.",
             technical: "Same cell as Show Spread: front (or back) and side offscreen renders with one fixed whole-body camera, so sizes are comparable across cells. Ctrl + wheel scales every cell by 10% per notch (0.5x to 3x, window-only, not saved); renders stay 240x432, so images soften above about 1.7x. Clicking calls VM_BodyTypeProfileEditor.LoadSliceInViewer (a double-click in Free mode, where a single click starts a drag); it does not move the annotation table's selection. The preset label's tooltip lists the alias family the cell's verdict covers.",
             motivation: "The images are the thing being judged; the live viewer is there for a closer look when a thumbnail isn't enough.");
 

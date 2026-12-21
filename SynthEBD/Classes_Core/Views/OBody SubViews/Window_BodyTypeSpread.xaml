@@ -18,6 +18,12 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:InvertableBooleanToVisibilityConverter x:Key="InvBoolToVis"/>
+
+        <!-- A live cell's miniature 3D viewport (see LiveTileHost). -->
+        <DataTemplate x:Key="LiveTileTemplate" DataType="{x:Type local:VM_LiveTile}">
+            <local:UC_LiveTileViewport/>
+        </DataTemplate>
 
         <!-- Loading placeholder: the same rotating dashed ring as the CharacterViewer busy
              overlay (UC_CharacterViewer.xaml), so a pending render reads the same everywhere.
@@ -88,7 +94,11 @@
                         <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource SecondaryForeground}"
                                    TextTrimming="CharacterEllipsis" FontSize="11"/>
                     </StackPanel>
-                    <UniformGrid Columns="2" Height="250">
+                    <Grid Height="250">
+                    <!-- Live Tile: one 3D viewport replaces both images (right-click the cell). -->
+                    <ContentControl Content="{Binding LiveSlot.Tile}" ContentTemplate="{StaticResource LiveTileTemplate}"
+                                    Visibility="{Binding LiveSlot.IsLive, Converter={StaticResource BoolToVis}}"/>
+                    <UniformGrid Columns="2" Visibility="{Binding LiveSlot.IsLive, Converter={StaticResource InvBoolToVis}, ConverterParameter=Inverted}">
                         <Grid>
                             <Image Source="{Binding PrimaryImage}" Stretch="Uniform"/>
                             <Ellipse Style="{StaticResource SpreadSpinnerStyle}"
@@ -106,6 +116,7 @@
                                        Visibility="{Binding IsSideFailed, Converter={StaticResource BoolToVis}}"/>
                         </Grid>
                     </UniformGrid>
+                    </Grid>
                 </DockPanel>
             </Border>
         </DataTemplate>
@@ -142,6 +153,13 @@
             <xctk:IntegerUpDown Width="60" Minimum="1" Maximum="100" VerticalAlignment="Center" Margin="0,0,14,0"
                                 Value="{Binding PeakBinCount}"
                                 local:DocTooltip.Key="BodyTypeSpread.PeakBins"/>
+            <Button Content="{Binding LiveTiles.ToggleAllLabel}" Command="{Binding LiveTiles.ToggleAllCommand}"
+                    MinWidth="34" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
+                    local:DocTooltip.Key="BodyTypeSpread.LiveTilesToggleAll"/>
+            <ToggleButton Content="Lock 3D View" IsChecked="{Binding LiveTiles.SyncGroup.IsLocked}"
+                          Padding="6,2" VerticalAlignment="Center" Margin="0,0,14,0"
+                          Visibility="{Binding LiveTiles.ShowLockToggle, Converter={StaticResource BoolToVis}}"
+                          local:DocTooltip.Key="BodyTypeSpread.LockLiveTiles"/>
             <TextBlock Text="{Binding RenderStatus}" FontStyle="Italic" VerticalAlignment="Center"
                        Foreground="{DynamicResource SecondaryForeground}"/>
         </WrapPanel>
@@ -172,7 +190,8 @@
 
         <!-- One row per descriptor value -->
         <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled"
-                      local:PresetCopyMenu.IsEnabled="True">
+                      local:PresetCopyMenu.IsEnabled="True"
+                      local:UC_LiveTileViewport.SyncGroup="{Binding LiveTiles.SyncGroup}">
             <ItemsControl ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:VM_BodyTypeSpreadRow}">

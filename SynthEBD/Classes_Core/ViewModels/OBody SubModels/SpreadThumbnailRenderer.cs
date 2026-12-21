@@ -119,6 +119,25 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     /// <summary>Cache key string for an overlay drawing <paramref name="measurementNames"/>' lines.</summary>
     internal static string JoinOverlay(IEnumerable<string> measurementNames) => string.Join('\u001f', measurementNames);
 
+    /// <summary>Puts <paramref name="camera"/> at the fixed whole-body framing every image uses, facing
+    /// <paramref name="azimuth"/>, so a live tile (<see cref="VM_LiveTile"/>) starts where its images were.</summary>
+    internal static void ApplyThumbnailFraming(OrbitCamera camera, float azimuth)
+    {
+        camera.Distance = CameraDistance;
+        camera.Azimuth = azimuth;
+        camera.Elevation = 0f;
+        camera.Target = new OpenTK.Mathematics.Vector3(0f, CameraTargetY, 0f);
+    }
+
+    /// <summary>The measurement overlay for <paramref name="overlay"/> (a <see cref="JoinOverlay"/> key) as
+    /// a hook a live tile runs on its own deformed viewer; null for no overlay. Same drawing as the images'.</summary>
+    internal Action<VM_CharacterViewer>? BuildLiveOverlay(string overlay)
+    {
+        if (overlay.Length == 0) return null;
+        var diag = new System.Runtime.CompilerServices.StrongBox<string?>();
+        return BuildMeasurementOverlayHook(overlay.Split('\u001f'), diag);
+    }
+
     /// <summary>The cached image for a key: Ready is false while it has not rendered yet; a ready
     /// null image means the render failed.</summary>
     internal (bool Ready, BitmapSource? Image) Lookup(string presetLabel, int weight, float azimuth, string overlay)

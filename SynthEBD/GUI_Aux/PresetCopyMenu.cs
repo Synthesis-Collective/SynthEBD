@@ -9,7 +9,9 @@ namespace SynthEBD;
 /// Enabled via <c>local:PresetCopyMenu.IsEnabled="True"</c> on the list. The row is found by
 /// walking up from the clicked element to the first DataContext exposing a string
 /// <c>PresetLabel</c> (or <c>Label</c>) property; its int <c>Weight</c>, when present, enables
-/// the second item. Duck-typed so the many unrelated row VMs need no common interface.</summary>
+/// the second item. Duck-typed so the many unrelated row VMs need no common interface. A row that
+/// also exposes a <c>LiveSlot</c> (<see cref="LiveTileSlot"/>) gets a "Make Live Tile" / "Make Image"
+/// item for the Body Type Profile image windows.</summary>
 public static class PresetCopyMenu
 {
     /// <summary>Attached <see cref="bool"/> property; setting it <c>true</c> installs the menu.</summary>
@@ -55,6 +57,32 @@ public static class PresetCopyMenu
         {
             menu.Items.Add(MakeItem("Copy with weight", label + "@" + weight.Value));
         }
+
+        // Image-window cells with Live Tile support also get their 3D toggle here: a cell-level
+        // ContextMenu would replace this whole menu, since WPF opens only the nearest one.
+        if (TryFindLiveSlot(e.OriginalSource as DependencyObject, host, out var slot))
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem { Header = slot.ToggleHeader, Command = slot.ToggleCommand });
+        }
+    }
+
+    /// <summary>Walks from the clicked element up to <paramref name="host"/>, returning the first
+    /// DataContext's <c>LiveSlot</c> (<see cref="LiveTileSlot"/>), if any.</summary>
+    private static bool TryFindLiveSlot(DependencyObject? start, FrameworkElement host, out LiveTileSlot slot)
+    {
+        slot = null!;
+        for (var current = start; current != null; current = GetParent(current))
+        {
+            if (current is FrameworkElement fe && fe.DataContext is { } dc && !ReferenceEquals(dc, host.DataContext)
+                && dc.GetType().GetProperty("LiveSlot")?.GetValue(dc) is LiveTileSlot found)
+            {
+                slot = found;
+                return true;
+            }
+            if (ReferenceEquals(current, host)) break;
+        }
+        return false;
     }
 
     private static MenuItem MakeItem(string header, string text)

@@ -70,6 +70,9 @@ public class VM_BodyTypeProfileEditor : VM
         }
     }
 
+    /// <summary>Makes the private viewers behind the image windows' live tiles.</summary>
+    private readonly Func<VM_CharacterViewer> _characterViewerFactory;
+
     public VM_BodyTypeProfileEditor(
         Logger logger,
         Func<VM_CharacterViewer> characterViewerFactory,
@@ -103,6 +106,7 @@ public class VM_BodyTypeProfileEditor : VM
         if (System.Windows.Application.Current != null)
             System.Windows.Application.Current.Exit += OnApplicationExit;
 
+        _characterViewerFactory = characterViewerFactory;
         CharacterViewer = characterViewerFactory();
         CharacterViewer.Mode = ViewerMode.ReadOnly;
         CharacterViewer.BodyShape().ShowClassifierControls = true;
@@ -4709,7 +4713,7 @@ public class VM_BodyTypeProfileEditor : VM
 
         try
         {
-            var vm = new VM_BodyTypeSpread(this, profile, category, gender, scene, CharacterViewer,
+            var vm = new VM_BodyTypeSpread(this, profile, category, gender, scene, CharacterViewer, _characterViewerFactory,
                 PresetLookupFor(gender), _logger);
             var window = new Window_BodyTypeSpread { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;
@@ -4736,7 +4740,7 @@ public class VM_BodyTypeProfileEditor : VM
         VM_DescriptorSample? vm = null;
         try
         {
-            vm = new VM_DescriptorSample(this, profile, category, value, gender, scene, CharacterViewer,
+            vm = new VM_DescriptorSample(this, profile, category, value, gender, scene, CharacterViewer, _characterViewerFactory,
                 PresetLookupFor(gender), _logger);
             var window = new Window_DescriptorSample { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;
@@ -4908,7 +4912,7 @@ public class VM_BodyTypeProfileEditor : VM
         VM_AnnotationPanel? vm = null;
         try
         {
-            vm = new VM_AnnotationPanel(this, queue, profile, category, gender, scene, CharacterViewer,
+            vm = new VM_AnnotationPanel(this, queue, profile, category, gender, scene, CharacterViewer, _characterViewerFactory,
                 PresetLookupFor(gender), _logger);
             var window = new Window_AnnotationPanel { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;

@@ -61,7 +61,7 @@ public static partial class UiDocs
             motivation: "On continuous values the mode only exists relative to a bin width, so the width is left adjustable rather than hidden.");
 
         Add("BodyTypeSpread.Cell",
-            layperson: "One preset, at the weight it was measured at, chosen to represent this column's statistic for this row. Click it to load it into the editor's viewer to rotate and inspect.",
+            layperson: "One preset, at the weight it was measured at, chosen to represent this column's statistic for this row. Click it to load it into the editor's viewer to rotate and inspect. Right-click it and choose Make Live Tile to turn its images into a small 3D view you can rotate (left-drag), move (middle-drag) and zoom (wheel) in place.",
             technical: "Min / Max are the lowest / highest slices; Mean the slice nearest the mean; Median the middle slice (the lower of the two middle slices for an even count); Peak the slice nearest the centre of the fullest bin. Each slice keeps its own weight. The caption shows the slice's value and, in brackets, the statistic's own value when it falls between slices. Renders use the offscreen renderer with one fixed whole-body camera, so body sizes are comparable across cells.",
             motivation: "Rendering the actual presets at the statistics - rather than just printing the numbers - lets a threshold be judged by what the bodies look like.");
 
@@ -69,5 +69,17 @@ public static partial class UiDocs
             layperson: "Opens this body in its own 3D viewer window, at the weight shown, so you can rotate and zoom it without changing what the editor's viewer shows. The window's second pane lets you pick another preset to compare against.",
             technical: "Opens a new BodySlide Compare window (VM_BodyTypeProfileEditor.OpenSliceInCompare) with pane A seeded to this cell's preset, gender and weight. The preview NPC is the editor's preview-NPC override when it is for this gender, otherwise the OBody Misc default for the weight. Hidden-and-disabled presets are left out of the window's pickers. Shared by Show Spread and the annotation Panel.",
             motivation: "Clicking a cell replaces whatever the editor's viewer was showing. A separate window keeps that view and allows several bodies to be open side by side.");
+
+        // ---------- Live Tiles (shared by Show Spread, Show Sample and the annotation Panel) ----------
+
+        Add("BodyTypeSpread.LiveTilesToggleAll",
+            layperson: "Turns every body shown in the window into a small 3D view you can rotate, move and zoom in place (3D), or back into pictures (2D). One cell at a time: right-click it and choose Make Live Tile or Make Image. A plain click on a 3D view still loads it into the editor's viewer. Each 3D view keeps drawing while it's open, so many at once can slow things down.",
+            technical: "LiveTileHost.ToggleAllCommand over the cells currently shown (the current page in Show Sample and the Panel). The label is the state it will apply: 2D when most shown cells are live, else 3D (a 50/50 mix goes 3D). Each live cell is a UC_LiveTileViewport with its own GL context and VM_CharacterViewer, loading the window's preview NPC with the cell's preset morph at its weight, the editor viewer's render settings, and the measurement overlay when Show measurements is on. It starts at the images' fixed whole-body framing, facing front or back as the window shows; the lights stay fixed in the world, unlike the images' turntable lighting. Live state is not remembered: rebuilding the cells (metric, sort, page, row changes) turns every cell back into images. There is no cap on live cells.",
+            motivation: "A still from two angles is quick to compare, but some shape questions need a turn of the body or a closer look; a live cell answers them in place, next to its neighbours, instead of in a separate window.");
+
+        Add("BodyTypeSpread.LockLiveTiles",
+            layperson: "While on, rotating, moving or zooming any 3D view moves all the others the same way, so the bodies stay comparable from the same angle. Turn it off to move each one on its own. Appears once two or more cells are 3D; every window starts locked.",
+            technical: "LiveTileCameraSyncGroup.IsLocked (not persisted). Only user mouse changes are mirrored (OrbitCamera.CopyViewFrom onto every other member), never the starting framing, so turning one more cell live doesn't reset the others; a cell going live while locked adopts the last-moved view. Re-locking snaps every view to the last one moved. Every cell starts from the same framing, so mirroring the absolute view keeps them aligned (NPC Plugin Chooser 2's own-center pivot mode is not needed here).",
+            motivation: "Comparing bodies is only fair from the same viewpoint; turning one and having the rest follow keeps the comparison honest without lining each one up by hand.");
     }
 }

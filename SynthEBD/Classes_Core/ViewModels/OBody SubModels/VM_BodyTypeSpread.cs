@@ -67,6 +67,7 @@ public class VM_BodyTypeSpread : VM
         Gender gender,
         SceneInputsSnapshot scene,
         VM_CharacterViewer renderSettingsSource,
+        Func<VM_CharacterViewer> characterViewerFactory,
         Func<string, BodySlideSetting?> presetLookup,
         Logger logger)
     {
@@ -151,6 +152,9 @@ public class VM_BodyTypeSpread : VM
         }
         _renderer = new SpreadThumbnailRenderer(profile, scene, renderSettingsSource, presetLookup, logger,
             "Show Spread", WantedKeys, ApplyImagesAndPump);
+        LiveTiles = new LiveTileHost(characterViewerFactory, scene, renderSettingsSource, presetLookup, _renderer,
+            () => ShowBack ? BackAzimuth : FrontAzimuth, CurrentOverlay,
+            () => Rows.SelectMany(r => r.Cells).Select(c => c.LiveSlot), logger, "Show Spread");
 
         // Natural row order: sort by each value's median on the measurement the Category's own
         // rules test most, so thresholds read low -> high (Skinny, Normal, Thick) instead of
@@ -179,6 +183,10 @@ public class VM_BodyTypeSpread : VM
         this.WhenAnyValue(x => x.ShowBack, x => x.ShowMeasurements)
             .Skip(1)
             .Subscribe(_ => ApplyImagesAndPump())
+            .DisposeWith(this);
+        this.WhenAnyValue(x => x.ShowMeasurements)
+            .Skip(1)
+            .Subscribe(_ => LiveTiles.RefreshOverlays())
             .DisposeWith(this);
 
         // Resolution: re-render everything at the new size and remember it for the other image windows.
@@ -303,6 +311,8 @@ public class VM_BodyTypeSpread : VM
         int from = Rows.IndexOf(row);
         int to = from + delta;
         if (from < 0 || to < 0 || to >= Rows.Count) return;
+        // Moving a row detaches its cells' containers: release their live tiles first.
+        LiveTiles.ReleaseWhere(slot => row.Cells.Any(c => ReferenceEquals(c.LiveSlot, slot)));
         Rows.Move(from, to);
         var data = _rowMembers[from];
         _rowMembers.RemoveAt(from);
@@ -367,14 +377,18 @@ public class VM_BodyTypeSpread : VM
 
     public ObservableCollection<VM_BodyTypeSpreadRow> Rows { get; } = new();
 
+    /// <summary>Live Tile support: per-cell 3D viewports, the 3D / 2D toggle and Lock 3D View.</summary>
+    public LiveTileHost LiveTiles { get; }
+
     /// <summary>Render progress readout ("Rendering 12 / 40…"), empty when idle.</summary>
     public string RenderStatus { get; set; } = "";
 
     private void RebuildRows()
     {
         var metric = SelectedMetric;
+        LiveTiles.ReleaseAll();
         Rows.Clear();
-        if (metric == null) return;
+        if (metric == null) { LiveTiles.UpdateToggleAllLabel(); return; }
 
         var built = new List<(VM_BodyTypeSpreadRow Row, IReadOnlyList<SpreadPick> Picks)>();
         foreach (var (value, isUnassigned, members) in _rowMembers)
@@ -423,6 +437,7 @@ public class VM_BodyTypeSpread : VM
             }
             Rows.Add(row);
         }
+        LiveTiles.UpdateToggleAllLabel();
         ApplyImagesAndPump();
     }
 
@@ -472,6 +487,7 @@ public class VM_BodyTypeSpread : VM
     public override void Dispose()
     {
         _editor.PresetHiddenAndDisabled -= OnPresetHiddenAndDisabled;
+        LiveTiles.Dispose();
         _renderer.Dispose();
         base.Dispose();
     }
@@ -525,9 +541,13 @@ public class VM_BodyTypeSpreadCell : VM
         LoadInViewerCommand = new RelayCommand(_ => true, _ => parent.LoadInEditorViewer(this));
         HideAndDisableCommand = new RelayCommand(_ => true, _ => parent.HideAndDisablePreset(this));
         OpenIn3DCommand = new RelayCommand(_ => true, _ => parent.OpenInCompare(this));
+        LiveSlot = parent.LiveTiles.CreateSlot(PresetLabel, Weight, () => parent.LoadInEditorViewer(this));
     }
 
     public SpreadStatistic Statistic { get; }
+
+    /// <summary>This cell's Live Tile state (images vs a 3D viewport).</summary>
+    public LiveTileSlot LiveSlot { get; }
     public string PresetLabel { get; }
     public Gender Gender { get; }
     public int Weight { get; }
