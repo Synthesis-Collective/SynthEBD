@@ -45530,11 +45530,61 @@
             ],
             "IsDisabled": false,
             "Description": "A deep dip above the belly's most forward point makes the lower belly stand out, when the lower belly comes forward at all and the abs are not very muscular. Linked: the matching very protruding route repeats these conditions with the lower-sternum cut added, so change both together."
+          },
+          {
+            "ConditionsANDlogic": [
+              {
+                "Kind": "Measurement",
+                "MeasurementName": "Belly Sagitta",
+                "Comparator": "GreaterThanOrEqual",
+                "Value": 2.54,
+                "RefCategory": "",
+                "RefValue": "",
+                "Negate": false,
+                "SliderName": "",
+                "SliderType": "Interpolated"
+              },
+              {
+                "Kind": "Measurement",
+                "MeasurementName": "Belly Lead",
+                "Comparator": "GreaterThanOrEqual",
+                "Value": 4.75,
+                "RefCategory": "",
+                "RefValue": "",
+                "Negate": false,
+                "SliderName": "",
+                "SliderType": "Interpolated"
+              },
+              {
+                "Kind": "Measurement",
+                "MeasurementName": "Lower Belly Bulge",
+                "Comparator": "LessThan",
+                "Value": 0.9,
+                "RefCategory": "",
+                "RefValue": "",
+                "Negate": false,
+                "SliderName": "",
+                "SliderType": "Interpolated"
+              },
+              {
+                "Kind": "DescriptorRef",
+                "MeasurementName": "",
+                "Comparator": "GreaterThan",
+                "Value": 0.0,
+                "RefCategory": "BellyShape",
+                "RefValue": "Very Protruding",
+                "Negate": true,
+                "SliderName": "",
+                "SliderType": "Interpolated"
+              }
+            ],
+            "IsDisabled": false,
+            "Description": "A sharp point at navel height stands out from a belly that is otherwise flat below it: the belly's outline bows forward as far as a protruding belly's and leads the upper breastbone, but the lower belly itself does not bulge."
           }
         ],
         "IsDraft": false,
         "Gender": "Either",
-        "Description": "Protruding belly: seen from the side, the whole belly curves well forward and sits clearly in front of the upper breastbone, or it sits far in front of the upper breastbone, or a deep dip above a lower belly that comes forward makes it stand out. A belly that also sticks out far past the ribcage is very protruding instead."
+        "Description": "Protruding belly: seen from the side, the whole belly curves well forward and sits clearly in front of the upper breastbone, or it sits far in front of the upper breastbone, or a deep dip above a lower belly that comes forward makes it stand out. A belly that also sticks out far past the ribcage is very protruding instead. A sharp point at navel height on an otherwise flat lower belly also counts."
       },
       {
         "Id": "0ebde3abaa484906bd9498bbed4c2143",

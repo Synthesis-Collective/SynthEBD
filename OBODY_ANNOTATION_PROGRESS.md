@@ -2720,7 +2720,7 @@ block" here (it preserves approved baselines). Do not hand-edit hashes except wh
     },
     "BellyShape": {
       "count": 5,
-      "hash": "2d6d7aba83",
+      "hash": "1bf4754c40",
       "status": "approved"
     },
     "BicepBulge": {
@@ -3050,3 +3050,4 @@ Next: packaging as the shipped defaults (UpdateHandler descriptor merge, OBody-N
 2026-11-28: **CBBE 3BA v1 SIGNED OFF** by the user, to ship as the default rule file with the next SynthEBD release. Every category is at its approved hash: ArmSize `1097ef6b54`, Arms `04eb8a9f32`, BellyMorph `7201ea2c9f`, BellyShape `2d6d7aba83`, BicepBulge `d3040d727c`, Build `19d595ce77`, BustHeight `ef2fdf18cb`, BustSize `8a2eb37d59`, Butt `ca14172dec`, Chest `92221f8130`, ExtremeShape `3355fe78be`, Hips `14b025cdb8`, Shape `633a337c72`, ShoulderMorph `7a8cfc3f32`, ShoulderWidth `1fcdd21573`, ThighSize `51cdd5206d`, Thighs `9c8834524f`, TrunkThickness `7e191151d6`, Waist `c52db29a9b`.
 2026-11-28: **v1 packaged as the shipped default**: `SynthEBD/InternalData/FirstLaunchResources/Body Type Rules/CBBE 3BA.json` (byte copy of the signed-off file) is installed at load, before the rule folder is read, on a fresh install or an update from before 1.0.7.0, only when no rule file for CBBE 3BA exists (never overwrites). The descriptor categories and values it uses are added silently; existing ones are untouched (fuller migration is its own session). Built-in Build/Chest defaults now list values smallest to largest, Build gaining Athletic. No scan prompt (scan flow to be streamlined separately).
 Remaining: the OBody-NG compat items (OBODY_NG_COMPAT_FINDINGS.md) gate the release, in their own session; ask before any version bump.
+2026-12-20: **BellyShape RE-APPROVED** (CBBE 3BA) at `1bf4754c40`, superseding the v1 sign-off hash `2d6d7aba83`: `apply_belly_nub_v1.py` (backups *.pre-belly-nub-v1.bak) added a fourth Protruding route for a sharp point at navel height on an otherwise flat lower belly (Belly Sagitta >= 2.54 AND Belly Lead >= 4.75 AND Lower Belly Bulge < 0.9 AND not Very Protruding; no Very Protruding twin). Found while evaluating the transferred CBBE rules: ZAMN@100 (CBBE) read Flat and now reads Protruding, the user's call. No label changes on any of the 23,805 CBBE 3BA slices; one on the 710 CBBE slices; written files equal the simulation. The same route is in CBBE.json with its calibrated cuts (2.452, 4.749, 0.845). Not yet done: the packaged default `SynthEBD/InternalData/FirstLaunchResources/Body Type Rules/CBBE 3BA.json` still holds v1 without the route; BHUNP.json and UBE.json do not have it.
