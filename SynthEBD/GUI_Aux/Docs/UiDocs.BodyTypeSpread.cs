@@ -60,8 +60,25 @@ public static partial class UiDocs
             technical: "Number of equal-width bins over the row's [min, max], binned exactly like the measurement histogram. Peak shows the preset closest to the centre of the fullest bin (lowest bin on a tie), chosen from that bin's own members.",
             motivation: "On continuous values the mode only exists relative to a bin width, so the width is left adjustable rather than hidden.");
 
+        // ---------- Sample mode (Show Sample on a Category node) ----------
+
+        Add("BodyTypeSpread.SamplePerRow",
+            layperson: "How many presets each row picks at random (5 by default, up to 12). Changing it picks a new set.",
+            technical: "Sample mode only. Each row draws this many slices uniformly without replacement from its members (AnnotationPanelLayout.PickRandom), or all of them when the row is smaller. The cells are sorted low to high on the selected metric, with slices that have no value last. Changing the size redraws every row.",
+            motivation: "A few random members per value is a quick look at what each value's population looks like; more members trade cell size for a fuller picture.");
+
+        Add("BodyTypeSpread.Reshuffle",
+            layperson: "Picks a new random set of presets for every row, at the same size.",
+            technical: "Sample mode only. Clears every row's draw and draws again. Switching the metric never redraws, it only re-sorts the presets already drawn; the annotations toggle and One per preset do redraw, since they change what can be drawn.",
+            motivation: "One random draw can be unlucky; drawing a few times shows whether what you see is typical of the value.");
+
+        Add("BodyTypeSpread.OnePerPreset",
+            layperson: "Shows each preset at most once per row, even when it gets the value at several weights, so a row covers more different presets.",
+            technical: "Sample mode only. Passes onePerPreset to AnnotationPanelLayout.PickRandom: after the shuffle, later slices of a preset already drawn for the row are skipped. Changing it redraws.",
+            motivation: "A preset that carries a value at both its low and high weight would otherwise take two of a row's few cells.");
+
         Add("BodyTypeSpread.Cell",
-            layperson: "One preset, at the weight it was measured at, chosen to represent this column's statistic for this row. Click it to load it into the editor's viewer to rotate and inspect. Right-click it and choose Make Live Tile to turn its images into a small 3D view you can rotate (left-drag), move (middle-drag) and zoom (wheel) in place.",
+            layperson: "One preset, at the weight it was measured at, chosen to represent this column's statistic for this row (in Show Sample, drawn at random from the row). Click it to load it into the editor's viewer to rotate and inspect. Right-click it and choose Make Live Tile to turn its images into a small 3D view you can rotate (left-drag), move (middle-drag) and zoom (wheel) in place.",
             technical: "Min / Max are the lowest / highest slices; Mean the slice nearest the mean; Median the middle slice (the lower of the two middle slices for an even count); Peak the slice nearest the centre of the fullest bin. Each slice keeps its own weight. The caption shows the slice's value and, in brackets, the statistic's own value when it falls between slices. Renders use the offscreen renderer with one fixed whole-body camera, so body sizes are comparable across cells.",
             motivation: "Rendering the actual presets at the statistics - rather than just printing the numbers - lets a threshold be judged by what the bodies look like.");
 

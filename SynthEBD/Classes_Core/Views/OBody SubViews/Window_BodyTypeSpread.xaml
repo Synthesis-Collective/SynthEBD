@@ -149,10 +149,27 @@
             <Button Content="Sort rows" Command="{Binding SortRowsCommand}"
                     Padding="6,2" VerticalAlignment="Center" Margin="0,0,14,0"
                     local:DocTooltip.Key="BodyTypeSpread.SortRows"/>
-            <TextBlock Text="Peak bins:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <xctk:IntegerUpDown Width="60" Minimum="1" Maximum="100" VerticalAlignment="Center" Margin="0,0,14,0"
-                                Value="{Binding PeakBinCount}"
-                                local:DocTooltip.Key="BodyTypeSpread.PeakBins"/>
+            <StackPanel Orientation="Horizontal"
+                        Visibility="{Binding IsSpreadMode, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Peak bins:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <xctk:IntegerUpDown Width="60" Minimum="1" Maximum="100" VerticalAlignment="Center" Margin="0,0,14,0"
+                                    Value="{Binding PeakBinCount}"
+                                    local:DocTooltip.Key="BodyTypeSpread.PeakBins"/>
+            </StackPanel>
+            <!-- Sample mode (Show Sample on a Category node): per-row draw size and redraw. -->
+            <StackPanel Orientation="Horizontal"
+                        Visibility="{Binding IsSampleMode, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Per row:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <xctk:IntegerUpDown Width="60" Minimum="1" Maximum="12" VerticalAlignment="Center" Margin="0,0,6,0"
+                                    Value="{Binding SamplePerRow}"
+                                    local:DocTooltip.Key="BodyTypeSpread.SamplePerRow"/>
+                <Button Content="Reshuffle" Command="{Binding ReshuffleCommand}"
+                        Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
+                        local:DocTooltip.Key="BodyTypeSpread.Reshuffle"/>
+                <CheckBox Content="One per preset" IsChecked="{Binding OnePerPreset}"
+                          VerticalAlignment="Center" Margin="0,0,14,0"
+                          local:DocTooltip.Key="BodyTypeSpread.OnePerPreset"/>
+            </StackPanel>
             <Button Content="{Binding LiveTiles.ToggleAllLabel}" Command="{Binding LiveTiles.ToggleAllCommand}"
                     MinWidth="34" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
                     local:DocTooltip.Key="BodyTypeSpread.LiveTilesToggleAll"/>
@@ -174,6 +191,9 @@
                        Foreground="{DynamicResource SecondaryForeground}">
                 <Run Text="{Binding PrimaryViewLabel, Mode=OneWay}"/><Run Text=" + Side"/>
             </TextBlock>
+            <TextBlock Grid.Column="1" Text="{Binding SampleColumnHeader}" FontWeight="Bold" FontSize="14"
+                       HorizontalAlignment="Center"
+                       Visibility="{Binding IsSampleMode, Converter={StaticResource BoolToVis}}"/>
             <ItemsControl Grid.Column="1" ItemsSource="{Binding ColumnHeaders}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -217,7 +237,7 @@
                                           ItemTemplate="{StaticResource SpreadCellTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Rows="1" Columns="5"/>
+                                        <UniformGrid Rows="1" Columns="{Binding DataContext.CellColumns, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>

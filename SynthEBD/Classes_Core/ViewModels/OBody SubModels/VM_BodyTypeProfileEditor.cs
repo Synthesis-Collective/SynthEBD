@@ -192,12 +192,21 @@ public class VM_BodyTypeProfileEditor : VM
             canExecute: _ => !IsScanning && GetRuleTreeCategory(SelectedProfile) != null,
             execute: _ => _ = OpenSpreadAsync(GetRuleTreeCategory(SelectedProfile)));
 
+        // A value node opens the flat sample of that value; a Category node opens the Show Spread
+        // window in sample mode (one row per value, a random draw in each).
         ShowSampleFromRulesCommand = new RelayCommand(
-            canExecute: _ => !IsScanning && SelectedProfile?.SelectedRuleTreeNode is VM_RuleTreeValueNode,
+            canExecute: _ => !IsScanning && SelectedProfile?.SelectedRuleTreeNode is VM_RuleTreeValueNode or VM_RuleTreeCategoryNode,
             execute: _ =>
             {
-                if (SelectedProfile?.SelectedRuleTreeNode is VM_RuleTreeValueNode v)
-                    _ = OpenDescriptorSampleAsync(v.Category, v.Value);
+                switch (SelectedProfile?.SelectedRuleTreeNode)
+                {
+                    case VM_RuleTreeValueNode v:
+                        _ = OpenDescriptorSampleAsync(v.Category, v.Value);
+                        break;
+                    case VM_RuleTreeCategoryNode c:
+                        _ = OpenSpreadAsync(c.Category, sampleMode: true);
+                        break;
+                }
             });
 
         ShowSpreadFromMatchPresetsCommand = new RelayCommand(
@@ -496,7 +505,7 @@ public class VM_BodyTypeProfileEditor : VM
     /// <summary>Opens Show Spread for the Category selected in the Rules-tab tree.</summary>
     public RelayCommand ShowSpreadFromRulesCommand { get; }
 
-    /// <summary>Opens Show Sample for the descriptor value selected in the Rules-tab tree.</summary>
+    /// <summary>Opens Show Sample for the descriptor value or Category selected in the Rules-tab tree.</summary>
     public RelayCommand ShowSampleFromRulesCommand { get; }
 
     /// <summary>Opens Show Spread for the one Category the Match Presets descriptor filter is narrowed to.</summary>
@@ -4701,27 +4710,34 @@ public class VM_BodyTypeProfileEditor : VM
     /// selected profile. Like <see cref="OpenMeasurementHistogramAsync"/>, drives a scan first when
     /// the measurement cache is stale or empty, and re-derives descriptors (CPU only) when only the
     /// rules changed. Renders reuse the NPC currently loaded in the editor's viewer, so the preview
-    /// must be showing the body type's gender. Non-modal; several windows may be open at once.</summary>
-    public async System.Threading.Tasks.Task OpenSpreadAsync(string category)
+    /// must be showing the body type's gender. Non-modal; several windows may be open at once.
+    /// With <paramref name="sampleMode"/>, each row shows a random draw of its members instead of the
+    /// statistics (the Rules tab's Show Sample on a Category node).</summary>
+    public async System.Threading.Tasks.Task OpenSpreadAsync(string category, bool sampleMode = false)
     {
         var profile = SelectedProfile;
         if (profile == null || string.IsNullOrEmpty(category) || IsScanning) return;
 
-        var prepared = await PrepareThumbnailWindowAsync(profile, "Show Spread");
+        string windowName = sampleMode ? "Show Sample" : "Show Spread";
+        var prepared = await PrepareThumbnailWindowAsync(profile, windowName);
         if (prepared == null) return;
         var (gender, scene) = prepared.Value;
 
+        VM_BodyTypeSpread? vm = null;
         try
         {
-            var vm = new VM_BodyTypeSpread(this, profile, category, gender, scene, CharacterViewer, _characterViewerFactory,
-                PresetLookupFor(gender), _logger);
+            vm = new VM_BodyTypeSpread(this, profile, category, gender, scene, CharacterViewer, _characterViewerFactory,
+                PresetLookupFor(gender), _logger, sampleMode);
             var window = new Window_BodyTypeSpread { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;
             window.Show();
         }
         catch (Exception ex)
         {
-            _logger?.LogError("Failed to open the Show Spread window: " + ExceptionLogger.GetExceptionStack(ex));
+            // The VM starts rendering and hooks the editor on construction: release it when the
+            // window never came up to own it.
+            vm?.Dispose();
+            _logger?.LogError($"Failed to open the {windowName} window: " + ExceptionLogger.GetExceptionStack(ex));
         }
     }
 

@@ -24,6 +24,12 @@ namespace SynthEBD;
 /// one request at a time, first still-missing image in display order first, fixed whole-body
 /// camera). Images are cached per (preset, weight, view angle) for the window's lifetime, so flipping
 /// back to an earlier metric is instant.</para>
+///
+/// <para><b>Sample mode.</b> Opened from the Rules tab's Show Sample on a Category node, the same
+/// window shows, instead of the five statistics, a random draw of <see cref="SamplePerRow"/> members
+/// per row (<see cref="AnnotationPanelLayout.PickRandom"/>), sorted low to high on the selected metric.
+/// Draws are kept per row value, so changing the metric only re-sorts; Reshuffle, the size, One per
+/// preset and the annotations toggle redraw.</para>
 /// </summary>
 public class VM_BodyTypeSpread : VM
 {
@@ -69,14 +75,18 @@ public class VM_BodyTypeSpread : VM
         VM_CharacterViewer renderSettingsSource,
         Func<VM_CharacterViewer> characterViewerFactory,
         Func<string, BodySlideSetting?> presetLookup,
-        Logger logger)
+        Logger logger,
+        bool sampleMode = false)
     {
         _editor = editor;
         _profile = profile;
         _logger = logger;
         Category = category;
         Gender = gender;
-        Title = $"Spread: {category} ({profile.Name}, {gender})";
+        IsSampleMode = sampleMode;
+        _logName = sampleMode ? "Show Sample" : "Show Spread";
+        Title = $"{(sampleMode ? "Sample" : "Spread")}: {category} ({profile.Name}, {gender})";
+        ColumnHeaders = sampleMode ? Array.Empty<string>() : Enum.GetNames<SpreadStatistic>();
 
         // ---- slices ----
         // Two memberships per slice: by the rules alone (manual / library annotations re-derived
@@ -151,10 +161,10 @@ public class VM_BodyTypeSpread : VM
             }
         }
         _renderer = new SpreadThumbnailRenderer(profile, scene, renderSettingsSource, presetLookup, logger,
-            "Show Spread", WantedKeys, ApplyImagesAndPump);
+            _logName, WantedKeys, ApplyImagesAndPump);
         LiveTiles = new LiveTileHost(characterViewerFactory, scene, renderSettingsSource, presetLookup, _renderer,
             () => ShowBack ? BackAzimuth : FrontAzimuth, CurrentOverlay,
-            () => Rows.SelectMany(r => r.Cells).Select(c => c.LiveSlot), logger, "Show Spread");
+            () => Rows.SelectMany(r => r.Cells).Select(c => c.LiveSlot), logger, _logName);
 
         // Natural row order: sort by each value's median on the measurement the Category's own
         // rules test most, so thresholds read low -> high (Skinny, Normal, Thick) instead of
@@ -176,6 +186,9 @@ public class VM_BodyTypeSpread : VM
                 SortRowsBy(SortMeasurement!);
                 RebuildRows();
             });
+        ReshuffleCommand = new RelayCommand(
+            canExecute: _ => IsSampleMode,
+            execute: _ => Redraw());
 
         this.WhenAnyValue(x => x.SelectedMetric, x => x.PeakBinCount)
             .Subscribe(_ => RebuildRows())
@@ -204,9 +217,15 @@ public class VM_BodyTypeSpread : VM
             .Skip(1)
             .Subscribe(_ =>
             {
+                // Membership changed, so the old draws may hold slices no longer in their row.
+                _drawnByRow.Clear();
                 RebuildMembership();
                 RebuildRows();
             })
+            .DisposeWith(this);
+        this.WhenAnyValue(x => x.SamplePerRow, x => x.OnePerPreset)
+            .Skip(1)
+            .Subscribe(_ => { if (IsSampleMode) Redraw(); })
             .DisposeWith(this);
 
         _editor.PresetHiddenAndDisabled += OnPresetHiddenAndDisabled;
@@ -225,6 +244,10 @@ public class VM_BodyTypeSpread : VM
             _sliceByKey.Remove(key);
         }
         _stdDevs = VM_BodyTypeProfileEditor.ComputeStdDevsForAllRules(_profile);
+        foreach (var drawn in _drawnByRow.Values)
+        {
+            drawn.RemoveAll(s => string.Equals(s.PresetLabel, presetLabel, StringComparison.Ordinal));
+        }
         RebuildMembership();
         RebuildRows();
     }
@@ -354,6 +377,60 @@ public class VM_BodyTypeSpread : VM
     public string Category { get; }
     public Gender Gender { get; }
 
+    private readonly string _logName;
+
+    // ---------- sample mode ----------
+
+    /// <summary>True when opened as Show Sample: each row holds a random draw instead of the statistics.</summary>
+    public bool IsSampleMode { get; }
+    public bool IsSpreadMode => !IsSampleMode;
+
+    /// <summary>Default number of slices drawn per row in sample mode.</summary>
+    public const int DefaultSamplePerRow = 5;
+
+    /// <summary>Largest per-row draw the toolbar offers: past this the cells get too narrow to judge.</summary>
+    public const int MaxSamplePerRow = 12;
+
+    /// <summary>Sample mode: how many slices each row draws (default <see cref="DefaultSamplePerRow"/>).
+    /// Changing it redraws.</summary>
+    public int SamplePerRow { get; set; } = DefaultSamplePerRow;
+
+    /// <summary>Sample mode: draw at most one weight per preset in a row, so it covers more presets.</summary>
+    public bool OnePerPreset { get; set; }
+
+    /// <summary>Sample mode: draws a new random sample for every row at the current size.</summary>
+    public RelayCommand ReshuffleCommand { get; }
+
+    /// <summary>Cells per row: the five statistics, or the sample size.</summary>
+    public int CellColumns => IsSampleMode ? Math.Clamp(SamplePerRow, 1, MaxSamplePerRow) : ColumnHeaders.Count;
+
+    /// <summary>Sample mode's stand-in for the statistic column headers.</summary>
+    public string SampleColumnHeader => SelectedMetric == null
+        ? "Random sample per row"
+        : $"Random sample per row, sorted by {SelectedMetric.Display} (low to high)";
+
+    private readonly Random _rng = new();
+
+    /// <summary>Sample mode: each row's drawn slices, keyed by row value, so a metric change re-sorts
+    /// the same draw instead of drawing again.</summary>
+    private readonly Dictionary<string, List<SliceData>> _drawnByRow = new(StringComparer.Ordinal);
+
+    private void Redraw()
+    {
+        _drawnByRow.Clear();
+        RebuildRows();
+    }
+
+    private List<SliceData> DrawnFor(RowData row)
+    {
+        if (_drawnByRow.TryGetValue(row.Value, out var drawn)) return drawn;
+        var samples = row.Members.Select(s => new PanelSample(s.PresetLabel, s.Weight, null)).ToList();
+        var picks = AnnotationPanelLayout.PickRandom(samples, Math.Clamp(SamplePerRow, 1, MaxSamplePerRow), _rng, OnePerPreset);
+        drawn = picks.Select(i => row.Members[i]).ToList();
+        _drawnByRow[row.Value] = drawn;
+        return drawn;
+    }
+
     /// <summary>Metric picker entries: each measurement that can decide the Category, then the score.</summary>
     public ObservableCollection<SpreadMetricOption> Metrics { get; } = new();
     public SpreadMetricOption SelectedMetric { get; set; }
@@ -373,7 +450,7 @@ public class VM_BodyTypeSpread : VM
 
     public string PrimaryViewLabel => ShowBack ? "Back" : "Front";
 
-    public IReadOnlyList<string> ColumnHeaders { get; } = Enum.GetNames<SpreadStatistic>();
+    public IReadOnlyList<string> ColumnHeaders { get; }
 
     public ObservableCollection<VM_BodyTypeSpreadRow> Rows { get; } = new();
 
@@ -383,12 +460,25 @@ public class VM_BodyTypeSpread : VM
     /// <summary>Render progress readout ("Rendering 12 / 40…"), empty when idle.</summary>
     public string RenderStatus { get; set; } = "";
 
+    /// <summary>A slice's value on <paramref name="metric"/> for row <paramref name="value"/>: the
+    /// measurement, or the σ score for the row's value (none for the unassigned row).</summary>
+    private double? MetricValue(SpreadMetricOption metric, string value, bool isUnassigned, SliceData s)
+    {
+        if (metric.IsScore)
+        {
+            return isUnassigned ? null : VM_BodyTypeProfileEditor.ScoreSliceForValue(
+                Category, value, s.Measurements, _stdDevs, _allRules, _defaultsByCategory, s.Gender);
+        }
+        return s.Measurements.TryGetValue(metric.MeasurementName!, out var f) && f.HasValue ? f.Value : null;
+    }
+
     private void RebuildRows()
     {
         var metric = SelectedMetric;
         LiveTiles.ReleaseAll();
         Rows.Clear();
         if (metric == null) { LiveTiles.UpdateToggleAllLabel(); return; }
+        if (IsSampleMode) { RebuildSampleRows(metric); return; }
 
         var built = new List<(VM_BodyTypeSpreadRow Row, IReadOnlyList<SpreadPick> Picks)>();
         foreach (var (value, isUnassigned, members) in _rowMembers)
@@ -434,6 +524,40 @@ public class VM_BodyTypeSpread : VM
                     ? slice.Contradiction
                     : "";
                 row.Cells.Add(new VM_BodyTypeSpreadCell(pick, metric.IsScore, contradiction, numberFormat, this));
+            }
+            Rows.Add(row);
+        }
+        LiveTiles.UpdateToggleAllLabel();
+        ApplyImagesAndPump();
+    }
+
+    /// <summary>Sample mode's <see cref="RebuildRows"/>: each row's draw (kept across metric changes),
+    /// sorted low to high on the metric with slices that have no value last.</summary>
+    private void RebuildSampleRows(SpreadMetricOption metric)
+    {
+        var built = new List<(VM_BodyTypeSpreadRow Row, List<(SliceData Slice, double? Value)> Entries)>();
+        foreach (var row in _rowMembers)
+        {
+            var drawn = DrawnFor(row);
+            var samples = drawn.Select(s => new PanelSample(s.PresetLabel, s.Weight, MetricValue(metric, row.Value, row.IsUnassigned, s))).ToList();
+            var entries = AnnotationPanelLayout.SortByValue(samples).Select(i => (drawn[i], samples[i].Value)).ToList();
+            string empty = row.Members.Count == 0 ? "No presets carry this value." : "";
+            string header = $"{row.Value}\n{drawn.Count} of {row.Members.Count} slice(s)";
+            built.Add((new VM_BodyTypeSpreadRow(row.Value, header, empty), entries));
+        }
+
+        var boundaries = metric.IsScore
+            ? new[] { 0.0 }
+            : (IEnumerable<double>)(_thresholdsByMeasurement.TryGetValue(metric.MeasurementName!, out var t) ? t : new HashSet<double>());
+        string numberFormat = "F" + SpreadStatistics.DecimalsToDistinguish(
+            built.SelectMany(b => b.Entries).Where(e => e.Value.HasValue).Select(e => e.Value!.Value).Concat(boundaries));
+
+        foreach (var (row, entries) in built)
+        {
+            foreach (var (slice, value) in entries)
+            {
+                row.Cells.Add(new VM_BodyTypeSpreadCell(slice.PresetLabel, slice.Gender, slice.Weight, value, metric.IsScore,
+                    IgnoreManualAnnotations ? "" : slice.Contradiction, numberFormat, this));
             }
             Rows.Add(row);
         }
@@ -513,6 +637,14 @@ public class VM_BodyTypeSpreadRow : VM
             : $"{value}\n{sampleCount} of {sliceCount} slice(s) with a value";
     }
 
+    /// <summary>Sample mode: the caller words the header.</summary>
+    public VM_BodyTypeSpreadRow(string value, string header, string emptyMessage)
+    {
+        Value = value;
+        Header = header;
+        EmptyMessage = emptyMessage;
+    }
+
     public string Value { get; }
     public string Header { get; }
     public string EmptyMessage { get; }
@@ -544,7 +676,23 @@ public class VM_BodyTypeSpreadCell : VM
         LiveSlot = parent.LiveTiles.CreateSlot(PresetLabel, Weight, () => parent.LoadInEditorViewer(this));
     }
 
-    public SpreadStatistic Statistic { get; }
+    /// <summary>Sample mode: a drawn slice with its value on the metric (null = none).</summary>
+    public VM_BodyTypeSpreadCell(string presetLabel, Gender gender, int weight, double? value, bool isScore,
+        string contradiction, string numberFormat, VM_BodyTypeSpread parent)
+    {
+        Contradiction = contradiction ?? "";
+        PresetLabel = presetLabel;
+        Gender = gender;
+        Weight = weight;
+        Caption = $"W{Weight} · " + (value.HasValue ? value.Value.ToString(numberFormat) + (isScore ? "σ" : "") : "no value");
+        LoadInViewerCommand = new RelayCommand(_ => true, _ => parent.LoadInEditorViewer(this));
+        HideAndDisableCommand = new RelayCommand(_ => true, _ => parent.HideAndDisablePreset(this));
+        OpenIn3DCommand = new RelayCommand(_ => true, _ => parent.OpenInCompare(this));
+        LiveSlot = parent.LiveTiles.CreateSlot(PresetLabel, Weight, () => parent.LoadInEditorViewer(this));
+    }
+
+    /// <summary>The statistic this cell represents; null in sample mode.</summary>
+    public SpreadStatistic? Statistic { get; }
 
     /// <summary>This cell's Live Tile state (images vs a 3D viewport).</summary>
     public LiveTileSlot LiveSlot { get; }
