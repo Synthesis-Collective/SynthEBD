@@ -188,7 +188,13 @@ public class VM_BodyTypeSpread : VM
             });
         ReshuffleCommand = new RelayCommand(
             canExecute: _ => IsSampleMode,
-            execute: _ => Redraw());
+            execute: _ =>
+            {
+                // Cells that were showing 3D stay 3D for the new draw, at the same camera view.
+                var live = LiveTiles.CaptureLiveState();
+                Redraw();
+                LiveTiles.RestoreLiveState(live);
+            });
 
         this.WhenAnyValue(x => x.SelectedMetric, x => x.PeakBinCount)
             .Subscribe(_ => RebuildRows())

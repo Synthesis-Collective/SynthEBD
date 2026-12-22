@@ -69,7 +69,7 @@ public static partial class UiDocs
 
         Add("BodyTypeSpread.Reshuffle",
             layperson: "Picks a new random set of presets for every row, at the same size.",
-            technical: "Sample mode only. Clears every row's draw and draws again. Switching the metric never redraws, it only re-sorts the presets already drawn; the annotations toggle and One per preset do redraw, since they change what can be drawn.",
+            technical: "Sample mode only. Clears every row's draw and draws again. Switching the metric never redraws, it only re-sorts the presets already drawn; the annotations toggle and One per preset do redraw, since they change what can be drawn. Cells that were showing a live 3D tile stay 3D for the new draw, position for position, each at the camera view its cell had (LiveTileHost.CaptureLiveState / RestoreLiveState); every other rebuild still returns cells to images.",
             motivation: "One random draw can be unlucky; drawing a few times shows whether what you see is typical of the value.");
 
         Add("BodyTypeSpread.OnePerPreset",

@@ -119,7 +119,13 @@ public class VM_DescriptorSample : VM, IDropTarget
 
         PrevPageCommand = new RelayCommand(canExecute: _ => PageIndex > 0, execute: _ => GoToPage(PageIndex - 1));
         NextPageCommand = new RelayCommand(canExecute: _ => PageIndex < PageCount - 1, execute: _ => GoToPage(PageIndex + 1));
-        ReshuffleCommand = new RelayCommand(canExecute: _ => _pool.Count > 0, execute: _ => Redraw());
+        ReshuffleCommand = new RelayCommand(canExecute: _ => _pool.Count > 0, execute: _ =>
+            {
+                // Cells that were showing 3D stay 3D for the new draw, at the same camera view.
+                var live = LiveTiles.CaptureLiveState();
+                Redraw();
+                LiveTiles.RestoreLiveState(live);
+            });
         CopyOrderCommand = new RelayCommand(canExecute: _ => _ordered.Count > 0, execute: _ => CopyOrder());
 
         RebuildPool();

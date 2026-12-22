@@ -82,6 +82,38 @@ public sealed class LiveTileHost : VM
         foreach (var slot in _liveSlots.ToList()) slot.MakeStatic();
     }
 
+    /// <summary>Which of the cells currently shown are live, by position, each with a detached copy of
+    /// its camera's view (null = showing images). Take it before a rebuild that should keep the 3D
+    /// view, then hand it to <see cref="RestoreLiveState"/> once the new cells exist.</summary>
+    internal IReadOnlyList<OrbitCamera?> CaptureLiveState()
+    {
+        var state = new List<OrbitCamera?>();
+        foreach (var slot in _visibleSlots())
+        {
+            OrbitCamera? view = null;
+            if (slot.Tile is { } tile)
+            {
+                view = new OrbitCamera();
+                view.CopyViewFrom(tile.Viewer.Camera);
+            }
+            state.Add(view);
+        }
+        return state;
+    }
+
+    /// <summary>Makes the cell at each position that was live in <paramref name="state"/> live again,
+    /// starting at the camera view the cell in that position had. Positions the new layout no longer
+    /// has are dropped.</summary>
+    internal void RestoreLiveState(IReadOnlyList<OrbitCamera?> state)
+    {
+        if (state.All(v => v == null)) return;
+        var slots = _visibleSlots().ToList();
+        for (int i = 0; i < slots.Count && i < state.Count; i++)
+        {
+            if (state[i] is { } view) slots[i].MakeLive(view);
+        }
+    }
+
     /// <summary>Turns the live tiles of <paramref name="presetLabel"/> back into images (the preset left
     /// the window).</summary>
     internal void ReleaseWhere(Func<LiveTileSlot, bool> predicate)
@@ -97,7 +129,8 @@ public sealed class LiveTileHost : VM
         foreach (var slot in _liveSlots) slot.Tile?.SetOverlay(_renderer.BuildLiveOverlay(key));
     }
 
-    internal VM_LiveTile? CreateTile(LiveTileSlot slot)
+    /// <param name="initialView">Camera view to start at instead of the thumbnails' framing.</param>
+    internal VM_LiveTile? CreateTile(LiveTileSlot slot, OrbitCamera? initialView = null)
     {
         var preset = _presetLookup(slot.PresetLabel);
         if (preset == null)
@@ -111,6 +144,7 @@ public sealed class LiveTileHost : VM
             viewer = _viewerFactory();
             var tile = new VM_LiveTile(viewer, _scenes.For(slot.Weight), _renderSettingsSource, preset, slot.Weight,
                 _primaryAzimuth(), _renderer.BuildLiveOverlay(_overlayKey()), _logger, _logName);
+            if (initialView != null) tile.Viewer.Camera.CopyViewFrom(initialView);
             tile.StartLoad();
             return tile;
         }
@@ -185,10 +219,11 @@ public sealed class LiveTileSlot : VM
     public string ToggleHeader => IsLive ? "Make Image" : "Make Live Tile";
     public RelayCommand ToggleCommand { get; }
 
-    internal void MakeLive()
+    /// <param name="initialView">Camera view to start at; null for the thumbnails' framing.</param>
+    internal void MakeLive(OrbitCamera? initialView = null)
     {
         if (IsLive) return;
-        var tile = _host.CreateTile(this);
+        var tile = _host.CreateTile(this, initialView);
         if (tile == null) return;
         tile.Click = RaiseClick;
         Tile = tile;

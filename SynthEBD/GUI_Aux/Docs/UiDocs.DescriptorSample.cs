@@ -19,7 +19,7 @@ public static partial class UiDocs
 
         Add("DescriptorSample.Reshuffle",
             layperson: "Picks a new random selection of the same size.",
-            technical: "Redraws SampleSize slices from the same population with the window's random generator, then re-applies the current sort. Images already rendered stay cached, so presets that come up again appear immediately.",
+            technical: "Redraws SampleSize slices from the same population with the window's random generator, then re-applies the current sort. Images already rendered stay cached, so presets that come up again appear immediately. Cells that were showing a live 3D tile stay 3D for the new draw, position for position, each at the camera view its cell had (LiveTileHost.CaptureLiveState / RestoreLiveState); every other rebuild still returns cells to images.",
             motivation: "One random sample can be unlucky; a few reshuffles show whether a pattern is real.");
 
         Add("DescriptorSample.OnePerPreset",
