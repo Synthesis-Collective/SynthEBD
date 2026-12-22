@@ -51,6 +51,7 @@ public class VM_BodyTypeProfileEditor : VM
     private readonly VM_BodyShapeDescriptorSelectionMenu.Factory _filterFactory;
     private readonly InstalledBodyTypeDetector _bodyTypeDetector;
     private readonly Func<VM_BodySlideCompare> _compareFactory;
+    private readonly CharacterPreviewCache _previewCache;
 
     // Profile currently subscribed for BodyTypeName-change notifications, so the preset
     // dropdown re-filters when the user edits the profile's body-type assignment. Swapped
@@ -83,9 +84,11 @@ public class VM_BodyTypeProfileEditor : VM
         SynthEBDPaths paths,
         InstalledBodyTypeDetector bodyTypeDetector,
         SliderNameCatalog sliderNameCatalog,
-        Func<VM_BodySlideCompare> compareFactory)
+        Func<VM_BodySlideCompare> compareFactory,
+        CharacterPreviewCache previewCache)
     {
         _logger = logger;
+        _previewCache = previewCache;
         _oBodyVM = oBodyVM;
         _environmentProvider = environmentProvider;
         _patcherState = patcherState;
@@ -4721,12 +4724,12 @@ public class VM_BodyTypeProfileEditor : VM
         string windowName = sampleMode ? "Show Sample" : "Show Spread";
         var prepared = await PrepareThumbnailWindowAsync(profile, windowName);
         if (prepared == null) return;
-        var (gender, scene) = prepared.Value;
+        var (gender, scenes) = prepared.Value;
 
         VM_BodyTypeSpread? vm = null;
         try
         {
-            vm = new VM_BodyTypeSpread(this, profile, category, gender, scene, CharacterViewer, _characterViewerFactory,
+            vm = new VM_BodyTypeSpread(this, profile, category, gender, scenes, CharacterViewer, _characterViewerFactory,
                 PresetLookupFor(gender), _logger, sampleMode);
             var window = new Window_BodyTypeSpread { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;
@@ -4751,12 +4754,12 @@ public class VM_BodyTypeProfileEditor : VM
 
         var prepared = await PrepareThumbnailWindowAsync(profile, "Show Sample");
         if (prepared == null) return;
-        var (gender, scene) = prepared.Value;
+        var (gender, scenes) = prepared.Value;
 
         VM_DescriptorSample? vm = null;
         try
         {
-            vm = new VM_DescriptorSample(this, profile, category, value, gender, scene, CharacterViewer, _characterViewerFactory,
+            vm = new VM_DescriptorSample(this, profile, category, value, gender, scenes, CharacterViewer, _characterViewerFactory,
                 PresetLookupFor(gender), _logger);
             var window = new Window_DescriptorSample { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;
@@ -4774,10 +4777,12 @@ public class VM_BodyTypeProfileEditor : VM
     /// <summary>The shared preamble of the offscreen-thumbnail windows (Show Spread, the annotation
     /// queue's Panel): drives a scan first when <paramref name="profile"/>'s measurement cache is stale
     /// or empty, re-derives descriptors (CPU only) when only the rules changed, and returns the body
-    /// type's gender plus a scene to render on -- the editor viewer's, when it shows that gender, else
-    /// the configured default preview NPC's. Null (after telling the user why) when there is no data
-    /// or no NPC. <paramref name="windowName"/> names the window in those messages.</summary>
-    internal async System.Threading.Tasks.Task<(Gender Gender, SceneInputsSnapshot Scene)?> PrepareThumbnailWindowAsync(
+    /// type's gender plus the scenes to render on. The base scene is the editor viewer's, when it shows
+    /// that gender, else the configured default preview NPC's; on top of it each weight slot of the
+    /// per-weight preview table gets its own NPC (<see cref="BuildThumbnailSceneSetAsync"/>). Null
+    /// (after telling the user why) when there is no data or no NPC. <paramref name="windowName"/>
+    /// names the window in those messages.</summary>
+    internal async System.Threading.Tasks.Task<(Gender Gender, ThumbnailSceneSet Scenes)?> PrepareThumbnailWindowAsync(
         VM_BodyTypeProfile profile, string windowName, bool confirmScan = false,
         IReadOnlySet<(string PresetLabel, Gender Gender, int Weight)>? onlySlices = null)
     {
@@ -4833,7 +4838,66 @@ public class VM_BodyTypeProfileEditor : VM
                 return null;
             }
         }
-        return (gender, scene);
+        return (gender, await BuildThumbnailSceneSetAsync(scene, gender, windowName));
+    }
+
+    /// <summary>Gives each weight slot of the per-weight preview table its own scene, so a tile at
+    /// weight W renders on the NPC configured for W. A FaceGen head is baked with its neck fitted to
+    /// its NPC's weight and is not re-fitted afterwards (in the game or here), so one NPC under every
+    /// weight's body leaves a neck seam on the tiles far from that NPC's weight.
+    /// <para>Only mesh paths are resolved (through the shared preview cache, off the UI thread); the
+    /// editor's viewer is not touched. Everything else is copied from <paramref name="baseScene"/>.
+    /// With an explicit <see cref="PreviewNpcOverride"/> the user chose one NPC for every weight, so
+    /// the set is the base scene alone. A slot with no NPC, or whose NPC does not resolve, is left
+    /// out and falls back to the nearest slot that has one.</para></summary>
+    private async System.Threading.Tasks.Task<ThumbnailSceneSet> BuildThumbnailSceneSetAsync(
+        SceneInputsSnapshot baseScene, Gender gender, string windowName)
+    {
+        var table = _patcherState?.OBodySettings?.PreviewNpcs?.WeightPreviewNpcs;
+        if (!PreviewNpcOverride.IsNull || table == null) return new ThumbnailSceneSet(baseScene);
+
+        var npcByWeight = new Dictionary<int, FormKey>();
+        foreach (int weight in table.Keys.ToList())
+        {
+            var npc = ResolvePreviewNpcForSlice(gender, weight);
+            if (!npc.IsNull) npcByWeight[weight] = npc;
+        }
+        if (npcByWeight.Count == 0) return new ThumbnailSceneSet(baseScene);
+
+        var cache = _previewCache;
+        var failures = new List<string>();
+        var pathsByWeight = await System.Threading.Tasks.Task.Run(() =>
+        {
+            var resolved = new Dictionary<int, ResolvedNpcMeshPaths>();
+            foreach (var (weight, npc) in npcByWeight)
+            {
+                try
+                {
+                    // Same identity shape the viewer's LoadNpcAsync uses, so both share cache entries.
+                    var paths = cache.GetOrResolveMeshPaths(new NpcIdentity(npc.ToString(), npc.ToString()));
+                    if (paths != null) resolved[weight] = paths;
+                    else failures.Add($"W{weight} ({npc}): no mesh paths");
+                }
+                catch (Exception ex)
+                {
+                    failures.Add($"W{weight} ({npc}): {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            return resolved;
+        });
+
+        var scenes = new Dictionary<int, SceneInputsSnapshot>();
+        foreach (var (weight, paths) in pathsByWeight)
+        {
+            // The head override belongs to the base scene's NPC, not to this one.
+            scenes[weight] = baseScene with { MeshPaths = paths, OverrideHeadMeshAbsolutePath = null };
+        }
+
+        _logger?.LogMessage($"{windowName}: per-weight preview NPCs for weight(s) "
+            + (scenes.Count > 0 ? string.Join(", ", scenes.Keys.OrderBy(w => w)) : "none")
+            + "; any other weight uses the nearest of these"
+            + (failures.Count > 0 ? ". Not resolved: " + string.Join("; ", failures) : "") + ".");
+        return new ThumbnailSceneSet(baseScene, scenes);
     }
 
     /// <summary>Clears the stale flags after a successful scan. A full scan makes the whole cache current
@@ -4913,7 +4977,7 @@ public class VM_BodyTypeProfileEditor : VM
         var prepared = await PrepareThumbnailWindowAsync(profile, "The annotation panel", confirmScan: true,
             onlySlices: queue.WorklistScanScope());
         if (prepared == null) return;
-        var (gender, scene) = prepared.Value;
+        var (gender, scenes) = prepared.Value;
 
         // The preamble can scan, which reloads the table and drops the queue: re-check before
         // snapshotting its slices.
@@ -4928,7 +4992,7 @@ public class VM_BodyTypeProfileEditor : VM
         VM_AnnotationPanel? vm = null;
         try
         {
-            vm = new VM_AnnotationPanel(this, queue, profile, category, gender, scene, CharacterViewer, _characterViewerFactory,
+            vm = new VM_AnnotationPanel(this, queue, profile, category, gender, scenes, CharacterViewer, _characterViewerFactory,
                 PresetLookupFor(gender), _logger);
             var window = new Window_AnnotationPanel { DataContext = vm };
             window.Owner = System.Windows.Application.Current?.MainWindow;

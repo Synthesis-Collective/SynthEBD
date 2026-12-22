@@ -10,7 +10,7 @@ namespace SynthEBD;
 /// <summary>
 /// Offscreen thumbnail renderer shared by the Body Type Profile editor's image-grid windows (Show
 /// Spread and the annotation queue's Panel): renders (preset, weight, view angle, measurement
-/// overlay) images of the editor's preview NPC and caches them for the owning window's lifetime.
+/// overlay) images of the preview NPC for each image's weight (<see cref="ThumbnailSceneSet"/>) and caches them for the owning window's lifetime.
 ///
 /// <para><b>Rendering.</b> Uses the app's single shared <see cref="IOffscreenRenderer"/> (a FIFO queue
 /// on its own GL thread) rather than live viewers — the Compare window already warns against more
@@ -78,7 +78,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
 
     private readonly Logger _logger;
     private readonly string _logName;
-    private readonly SceneInputsSnapshot _scene;
+    private readonly ThumbnailSceneSet _scenes;
     private readonly VM_CharacterViewer _renderSettingsSource;
     private readonly Func<string, BodySlideSetting?> _presetLookup;
     private readonly Func<IEnumerable<RenderKey>> _wantedKeys;
@@ -98,7 +98,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     /// <param name="imageReady">Runs on the UI thread after each image lands in the cache.</param>
     internal SpreadThumbnailRenderer(
         VM_BodyTypeProfile profile,
-        SceneInputsSnapshot scene,
+        ThumbnailSceneSet scenes,
         VM_CharacterViewer renderSettingsSource,
         Func<string, BodySlideSetting?> presetLookup,
         Logger logger,
@@ -106,7 +106,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
         Func<IEnumerable<RenderKey>> wantedKeys,
         Action imageReady)
     {
-        _scene = scene;
+        _scenes = scenes;
         _renderSettingsSource = renderSettingsSource;
         _presetLookup = presetLookup;
         _logger = logger;
@@ -209,27 +209,29 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
             return null;
         }
 
+        // The NPC whose weight matches this image's, so its baked head fits the morphed body's neck.
+        var scene = _scenes.For(key.Weight);
         var vm = _renderSettingsSource;
         var overlayDiag = new System.Runtime.CompilerServices.StrongBox<string?>();
         int width = ImageWidth, height = ImageHeight;
         var request = new NpcRenderRequest
         {
-            MeshPaths = _scene.MeshPaths,
-            OverrideHeadMeshAbsolutePath = _scene.OverrideHeadMeshAbsolutePath,
-            TextureOverrides = _scene.TextureOverrides,
-            MeshOverrides = _scene.MeshOverrides,
+            MeshPaths = scene.MeshPaths,
+            OverrideHeadMeshAbsolutePath = scene.OverrideHeadMeshAbsolutePath,
+            TextureOverrides = scene.TextureOverrides,
+            MeshOverrides = scene.MeshOverrides,
             Width = width,
             Height = height,
-            Lighting = LightingForAzimuth(key.Azimuth),
-            Colors = _scene.Colors,
-            BackgroundRgb = _scene.BackgroundRgb,
+            Lighting = LightingForAzimuth(scene.Lighting, key.Azimuth),
+            Colors = scene.Colors,
+            BackgroundRgb = scene.BackgroundRgb,
             Camera = new CameraFraming.OrbitState(CameraDistance, key.Azimuth, 0f, 0f, CameraTargetY, 0f),
             Cancellation = _cts.Token,
-            AdditionalScopes = _scene.AdditionalScopes,
-            AdditionalDataFolders = _scene.AdditionalDataFolders,
-            VanillaLooseOverridesBsa = _scene.VanillaLooseOverridesBsa,
-            VanillaLooseOverridesModLoose = _scene.VanillaLooseOverridesModLoose,
-            AllowLoadOrderFallback = _scene.AllowLoadOrderFallback,
+            AdditionalScopes = scene.AdditionalScopes,
+            AdditionalDataFolders = scene.AdditionalDataFolders,
+            VanillaLooseOverridesBsa = scene.VanillaLooseOverridesBsa,
+            VanillaLooseOverridesModLoose = scene.VanillaLooseOverridesModLoose,
+            AllowLoadOrderFallback = scene.AllowLoadOrderFallback,
             // Same render-quality state as the editor's live viewer, as the software fallback does.
             RenderMissingTextureAsWireframe = vm.RenderMissingTextureAsWireframe,
             EnableToneMapping = vm.EnableToneMapping,
@@ -287,9 +289,8 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     /// and lights together by the same angle is the same picture as turning the model on a turntable
     /// under fixed studio lights, so the side and back views are lit the way the front view is rather
     /// than showing the model's unlit far side. Image-based reflections still come from the world.</summary>
-    private SkyRender.LightingLayout? LightingForAzimuth(float cameraAzimuth)
+    private static SkyRender.LightingLayout? LightingForAzimuth(SkyRender.LightingLayout? layout, float cameraAzimuth)
     {
-        var layout = _scene.Lighting;
         if (layout == null) return null;
         double offset = cameraAzimuth - FrontAzimuth;
         if (offset == 0) return layout;

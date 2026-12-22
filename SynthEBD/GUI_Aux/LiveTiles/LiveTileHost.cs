@@ -16,7 +16,7 @@ namespace SynthEBD;
 public sealed class LiveTileHost : VM
 {
     private readonly Func<VM_CharacterViewer> _viewerFactory;
-    private readonly SceneInputsSnapshot _scene;
+    private readonly ThumbnailSceneSet _scenes;
     private readonly VM_CharacterViewer _renderSettingsSource;
     private readonly Func<string, BodySlideSetting?> _presetLookup;
     private readonly SpreadThumbnailRenderer _renderer;
@@ -32,7 +32,7 @@ public sealed class LiveTileHost : VM
     /// <param name="visibleSlots">The slots of the cells currently shown, for the toolbar's 3D / 2D toggle.</param>
     internal LiveTileHost(
         Func<VM_CharacterViewer> viewerFactory,
-        SceneInputsSnapshot scene,
+        ThumbnailSceneSet scenes,
         VM_CharacterViewer renderSettingsSource,
         Func<string, BodySlideSetting?> presetLookup,
         SpreadThumbnailRenderer renderer,
@@ -43,7 +43,7 @@ public sealed class LiveTileHost : VM
         string logName)
     {
         _viewerFactory = viewerFactory;
-        _scene = scene;
+        _scenes = scenes;
         _renderSettingsSource = renderSettingsSource;
         _presetLookup = presetLookup;
         _renderer = renderer;
@@ -109,7 +109,7 @@ public sealed class LiveTileHost : VM
         try
         {
             viewer = _viewerFactory();
-            var tile = new VM_LiveTile(viewer, _scene, _renderSettingsSource, preset, slot.Weight,
+            var tile = new VM_LiveTile(viewer, _scenes.For(slot.Weight), _renderSettingsSource, preset, slot.Weight,
                 _primaryAzimuth(), _renderer.BuildLiveOverlay(_overlayKey()), _logger, _logName);
             tile.StartLoad();
             return tile;

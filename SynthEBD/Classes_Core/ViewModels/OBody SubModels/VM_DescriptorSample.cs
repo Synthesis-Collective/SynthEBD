@@ -66,7 +66,7 @@ public class VM_DescriptorSample : VM, IDropTarget
         string category,
         string value,
         Gender gender,
-        SceneInputsSnapshot scene,
+        ThumbnailSceneSet scenes,
         VM_CharacterViewer renderSettingsSource,
         Func<VM_CharacterViewer> characterViewerFactory,
         Func<string, BodySlideSetting?> presetLookup,
@@ -111,9 +111,9 @@ public class VM_DescriptorSample : VM, IDropTarget
             ?? Metrics.Skip(1).FirstOrDefault()?.Name ?? "";
         _valueMetric = SelectedMetric;
 
-        _renderer = new SpreadThumbnailRenderer(profile, scene, renderSettingsSource, presetLookup, logger,
+        _renderer = new SpreadThumbnailRenderer(profile, scenes, renderSettingsSource, presetLookup, logger,
             "Show Sample", WantedKeys, ApplyImagesAndPump);
-        LiveTiles = new LiveTileHost(characterViewerFactory, scene, renderSettingsSource, presetLookup, _renderer,
+        LiveTiles = new LiveTileHost(characterViewerFactory, scenes, renderSettingsSource, presetLookup, _renderer,
             () => ShowBack ? SpreadThumbnailRenderer.BackAzimuth : SpreadThumbnailRenderer.FrontAzimuth, CurrentOverlay,
             () => Cells.Select(c => c.LiveSlot), logger, "Show Sample");
 

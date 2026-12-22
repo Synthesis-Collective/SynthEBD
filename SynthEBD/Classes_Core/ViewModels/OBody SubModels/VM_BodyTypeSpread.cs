@@ -71,7 +71,7 @@ public class VM_BodyTypeSpread : VM
         VM_BodyTypeProfile profile,
         string category,
         Gender gender,
-        SceneInputsSnapshot scene,
+        ThumbnailSceneSet scenes,
         VM_CharacterViewer renderSettingsSource,
         Func<VM_CharacterViewer> characterViewerFactory,
         Func<string, BodySlideSetting?> presetLookup,
@@ -160,9 +160,9 @@ public class VM_BodyTypeSpread : VM
                 }
             }
         }
-        _renderer = new SpreadThumbnailRenderer(profile, scene, renderSettingsSource, presetLookup, logger,
+        _renderer = new SpreadThumbnailRenderer(profile, scenes, renderSettingsSource, presetLookup, logger,
             _logName, WantedKeys, ApplyImagesAndPump);
-        LiveTiles = new LiveTileHost(characterViewerFactory, scene, renderSettingsSource, presetLookup, _renderer,
+        LiveTiles = new LiveTileHost(characterViewerFactory, scenes, renderSettingsSource, presetLookup, _renderer,
             () => ShowBack ? BackAzimuth : FrontAzimuth, CurrentOverlay,
             () => Rows.SelectMany(r => r.Cells).Select(c => c.LiveSlot), logger, _logName);
 
