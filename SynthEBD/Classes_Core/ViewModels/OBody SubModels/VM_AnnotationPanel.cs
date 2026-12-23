@@ -138,6 +138,8 @@ public class VM_AnnotationPanel : VM, IDropTarget
             .Skip(1)
             .Subscribe(__ =>
             {
+                // A metric switch only re-sorts, so cells showing 3D stay 3D (see BuildPage).
+                _keepLiveOnNextPage = true;
                 if (IsFreeOrder) { UpdateSummary(); PageIndex = 0; BuildPage(); return; }
                 _valueMetric = SelectedMetric ?? "";
                 _ = RebuildMeasuringMissingAsync();
@@ -317,7 +319,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
     /// </summary>
     private async System.Threading.Tasks.Task RebuildMeasuringMissingAsync()
     {
-        if (_suppressRebuild || IsMeasuring) return;
+        if (_suppressRebuild || IsMeasuring) { _keepLiveOnNextPage = false; return; }
         string metric = _valueMetric;
         try
         {
@@ -639,9 +641,35 @@ public class VM_AnnotationPanel : VM, IDropTarget
         _ordered.Insert(to, entry);
     }
 
+    /// <summary>Set by a metric switch: the next <see cref="BuildPage"/> keeps 3D cells 3D.</summary>
+    private bool _keepLiveOnNextPage;
+
+    /// <summary>
+    /// Makes the new page's cells live to match the page it replaced. A slice that was showing 3D is live
+    /// again at its own camera view wherever the new sort put it. When every cell was 3D, every new cell
+    /// is: a slice that was not on the old page starts at the view of the cell that held its position.
+    /// </summary>
+    private void RestoreLiveCells(IReadOnlyList<OrbitCamera?> views, IReadOnlyList<(string Label, int Weight)> keys)
+    {
+        if (views.Count == 0 || views.Count != keys.Count || views.All(v => v == null)) return;
+        bool allLive = views.All(v => v != null);
+        var byKey = new Dictionary<(string, int), OrbitCamera>();
+        for (int i = 0; i < keys.Count; i++)
+        {
+            if (views[i] is { } view) byKey[keys[i]] = view;
+        }
+        for (int i = 0; i < Cells.Count; i++)
+        {
+            var cell = Cells[i];
+            if (byKey.TryGetValue((cell.PresetLabel, cell.Weight), out var own)) cell.LiveSlot.MakeLive(own);
+            else if (allLive) cell.LiveSlot.MakeLive(views[Math.Min(i, views.Count - 1)]);
+        }
+    }
+
     private void GoToPage(int pageIndex)
     {
         PageIndex = Math.Clamp(pageIndex, 0, PageCount - 1);
+        _keepLiveOnNextPage = false; // a page turn shows other slices: images, as documented
         BuildPage();
     }
 
@@ -653,6 +681,13 @@ public class VM_AnnotationPanel : VM, IDropTarget
         _pageStart = start;
         PageText = $"Page {PageIndex + 1} / {PageCount}";
 
+        // After a metric switch the page is the same slices re-sorted: remember which were showing 3D,
+        // and at what camera view, before the cells are replaced.
+        bool keepLive = _keepLiveOnNextPage;
+        _keepLiveOnNextPage = false;
+        var liveViews = keepLive ? LiveTiles.CaptureLiveState() : null;
+        var liveKeys = keepLive ? Cells.Select(c => (c.PresetLabel, c.Weight)).ToList() : null;
+
         LiveTiles.ReleaseAll();
         Cells.Clear();
         foreach (var entry in _ordered.Skip(start).Take(count))
@@ -662,6 +697,7 @@ public class VM_AnnotationPanel : VM, IDropTarget
             cell.IsHighlighted = _highlightedSlice != null && ReferenceEquals(entry.Slice, _highlightedSlice);
             Cells.Add(cell);
         }
+        if (liveViews != null && liveKeys != null) RestoreLiveCells(liveViews, liveKeys);
         LiveTiles.UpdateToggleAllLabel();
         RefreshCaptions();
         ApplyImagesAndPump();
