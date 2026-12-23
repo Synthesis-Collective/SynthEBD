@@ -290,6 +290,18 @@
                  left-aligned horizontal flow. LastChildFill=False because we want
                  the right-docked button to keep its natural width rather than
                  expanding to fill the gap between it and the import button. -->
+            <StackPanel>
+            <Border BorderBrush="{DynamicResource StatusErrorForeground}" BorderThickness="3"
+                    Background="{DynamicResource SecondaryBackground}" Padding="10,6" Margin="0,0,0,6"
+                    Visibility="{Binding HasInstalledBodyWarning, Converter={StaticResource BoolToVis}}"
+                    local:DocTooltip.Key="BodyTypeProfiles.InstalledBodyWarning">
+                <StackPanel>
+                    <TextBlock Text="WRONG BODY INSTALLED" FontWeight="Bold" FontSize="16"
+                               Foreground="{DynamicResource StatusErrorForeground}"/>
+                    <TextBlock Text="{Binding InstalledBodyWarning}" TextWrapping="Wrap" FontWeight="SemiBold"
+                               Foreground="{DynamicResource StatusErrorForeground}"/>
+                </StackPanel>
+            </Border>
             <DockPanel LastChildFill="False">
                 <Button DockPanel.Dock="Right" Content="Keyboard Shortcuts"
                         Click="KeyboardShortcuts_Click" Padding="8,1"
@@ -311,6 +323,7 @@
                         Foreground="FireBrick"
                         local:DocTooltip.Key="BodyTypeProfiles.RemoveProfile"/>
             </DockPanel>
+            </StackPanel>
         </Border>
 
         <!-- Resizable splitter between the profile panel and the embedded viewer. -->

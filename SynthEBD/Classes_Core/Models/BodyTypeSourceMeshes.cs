@@ -147,6 +147,71 @@ public sealed class BodyTypeSourceMeshes
         return result;
     }
 
+    /// <summary>What wins in the data folder when it is not the body type asked about.
+    /// <see cref="Worn"/> is the vanilla-path body, <see cref="Ube"/> the UBE-path one (null = absent or
+    /// not a female check); each is a body type name, or a description when no body type matches.</summary>
+    public sealed record InstalledBodyMismatch(string? Worn, string? Ube);
+
+    /// <summary>
+    /// Null when <paramref name="bodyType"/> is installed for <paramref name="gender"/>, or when that can't be
+    /// told; otherwise what is installed instead. The vanilla-path body and, for women, the UBE-path body are
+    /// both accepted, so UBE counts as installed beside whichever body wins the vanilla path. Asks about this body
+    /// type only, unlike <see cref="FindInstalledBodyType"/>, which names the first match. Parses NIFs on
+    /// first use, so call it off the UI thread.
+    /// </summary>
+    /// <param name="profileShapeCounts">The profile's fingerprint (shape -> vertex count); may be empty.</param>
+    /// <param name="profileShapes">Shape names the profile's key vertices use; the last resort when the body
+    /// type has neither a source mesh on disk nor a fingerprint.</param>
+    public InstalledBodyMismatch? FindMismatch(string bodyType, Gender gender,
+        IReadOnlyDictionary<string, int> profileShapeCounts, IReadOnlyCollection<string> profileShapes)
+    {
+        var entry = GetAvailable().FirstOrDefault(e => e.Gender == gender
+            && string.Equals(e.Name, bodyType, StringComparison.OrdinalIgnoreCase));
+        string? wornName = FindInstalledBodyType(gender);
+        string? ubeName = gender == Gender.Female ? FindInstalledUbeBodyType() : null;
+        lock (_lock)
+        {
+            if (!_wornCountsByGender.TryGetValue(gender, out var worn))
+                _wornCountsByGender[gender] = worn = _detector.SurveyDefaultBodyShapeCounts(gender);
+            if (gender == Gender.Female && !_ubeCountsRead)
+            {
+                _ubeCounts = _detector.SurveyGameMeshShapeCounts(UbeFemaleBodyGamePath, "UBE body");
+                _ubeCountsRead = true;
+            }
+            var ube = gender == Gender.Female ? _ubeCounts : null;
+
+            var sources = entry?.Candidates.Select(c => Survey(c.NifPath, entry.Name)).OfType<IReadOnlyDictionary<string, int>>().ToList()
+                ?? new List<IReadOnlyDictionary<string, int>>();
+            if (IsInstalled(new[] { worn, ube }, sources, profileShapeCounts, profileShapes) != false) return null;
+            return new InstalledBodyMismatch(DescribeWinner(wornName, worn), DescribeWinner(ubeName, ube));
+        }
+    }
+
+    private readonly Dictionary<Gender, IReadOnlyDictionary<string, int>?> _wornCountsByGender = new();
+    private IReadOnlyDictionary<string, int>? _ubeCounts;
+    private bool _ubeCountsRead;
+
+    private static string? DescribeWinner(string? name, IReadOnlyDictionary<string, int>? counts)
+        => name ?? (counts is { Count: > 0 }
+            ? $"an unrecognized body (shape \"{counts.OrderByDescending(kv => kv.Value).First().Key}\")" : null);
+
+    /// <summary>Whether any of <paramref name="winners"/> is the body described by its source meshes and profile;
+    /// null when there is nothing to compare. A winner matches when its largest shape (the torso) has the same
+    /// name and vertex count in a source mesh or the fingerprint. Names alone are not enough when counts
+    /// are known: BHUNP and UBE both call their torso BaseShape.</summary>
+    internal static bool? IsInstalled(IEnumerable<IReadOnlyDictionary<string, int>?> winners,
+        IReadOnlyCollection<IReadOnlyDictionary<string, int>> sourceMeshes,
+        IReadOnlyDictionary<string, int> profileShapeCounts, IReadOnlyCollection<string> profileShapes)
+    {
+        var torsos = winners.Where(w => w is { Count: > 0 }).Select(w => w!.OrderByDescending(kv => kv.Value).First()).ToList();
+        if (torsos.Count == 0) return null;
+        var known = sourceMeshes.Append(profileShapeCounts).Where(c => c.Count > 0).ToList();
+        if (known.Count > 0)
+            return torsos.Any(t => known.Any(c => c.TryGetValue(t.Key, out int n) && n == t.Value));
+        if (profileShapes.Count == 0) return null;
+        return torsos.Any(t => profileShapes.Contains(t.Key, StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <summary>The <paramref name="gender"/> entry of <paramref name="available"/> one of whose candidate source
     /// meshes holds <paramref name="worn"/>'s largest shape (the torso) with the same vertex count; null when none
     /// does or <paramref name="worn"/> is empty. Caller holds <see cref="_lock"/>.</summary>

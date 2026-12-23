@@ -23,6 +23,11 @@ public static partial class UiDocs
             technical: "Bound to VM_BodyTypeProfileEditor.SelectedBodyType (registry body types plus any body type with a loaded profile), two-way synced with SelectedProfile. A body type whose active BodyTypeRuleSet has no MeasurementProfile selects no profile and enables Create Profile.",
             motivation: "Profiles live in shareable per-body-type rule files, so the editor chooses a body type rather than a free-standing profile; which file supplies the profile is decided in one place (Misc).");
 
+        Add("BodyTypeProfiles.InstalledBodyWarning",
+            layperson: "The body type you picked is not the body your game currently uses, so previews, measurement lines and scans would use the wrong mesh. Make the picked body win in your mod manager and restart SynthEBD, or pick the installed body type.",
+            technical: "BodyTypeSourceMeshes.FindMismatch: the torso (largest shape) of the winning femalebody_1.nif / malebody_1.nif, and for women also of meshes\\!UBE\\Body\\femalebody_tangent_1.nif, is compared by name and vertex count with the body type's BodySlide source meshes and the profile's fingerprint. A match at either path is enough, so UBE can be edited beside a CBBE or BHUNP body. Results are cached until restart.",
+            motivation: "Key vertices belong to one body's mesh. On another body they silently resolve to nothing, while previously cached values still show.");
+
         Add("BodyTypeProfiles.ActiveRuleFile",
             layperson: "The rule file this body type's Auto-Annotation profile is saved into. Change it in OBody Misc settings > Body Type Rules.",
             technical: "VM_OBodyMiscSettings.GetActiveRuleFile(SelectedBodyType): display name and file name of the active BodyTypeRuleSet in 'Body Type Rules\\'. 'none yet' means the body type has no file; one is created on save once something is authored.",

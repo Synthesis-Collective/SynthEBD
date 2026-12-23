@@ -84,13 +84,26 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     private readonly Func<IEnumerable<RenderKey>> _wantedKeys;
     private readonly Action _imageReady;
     private readonly IReadOnlyDictionary<string, NamedKeyVertex> _keyVertsByName;
-    private readonly IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? _resolvedRegions;
+    private readonly OverlayRegionResolver _regionResolver;
     private readonly IReadOnlyDictionary<string, VM_BodyTypeProfile.MeasurementLineSpec> _lineSpecs;
     private readonly Dictionary<RenderKey, BitmapSource?> _images = new();
     private readonly CancellationTokenSource _cts = new();
     private bool _pumping;
     private bool _loggedFirstRender;
     private bool _loggedFirstOverlay;
+    private readonly string _bodyTypeName;
+
+    /// <summary>Per overlay key, the shapes its measurements need that the last rendered body lacked.
+    /// UI thread only.</summary>
+    private readonly Dictionary<string, IReadOnlyList<string>> _missingShapesByOverlay = new(StringComparer.Ordinal);
+
+    /// <summary>What an overlay hook found, written on the thread that ran it.</summary>
+    private sealed class OverlayDiagnostics
+    {
+        /// <summary>One-line summary for the log.</summary>
+        public string? Summary;
+        public IReadOnlyList<string> MissingShapes = Array.Empty<string>();
+    }
 
     /// <param name="logName">Window name prefixed to log lines ("Show Spread").</param>
     /// <param name="wantedKeys">Every image the owner wants, highest priority first. Re-read after
@@ -113,7 +126,8 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
         _logName = logName;
         _wantedKeys = wantedKeys;
         _imageReady = imageReady;
-        (_keyVertsByName, _resolvedRegions, _lineSpecs, _) = profile.SnapshotMeasurementOverlayInputs(renderSettingsSource);
+        _bodyTypeName = profile.BodyTypeName?.Trim() ?? "";
+        (_keyVertsByName, _regionResolver, _lineSpecs) = profile.SnapshotMeasurementOverlayInputs();
     }
 
     /// <summary>Cache key string for an overlay drawing <paramref name="measurementNames"/>' lines.</summary>
@@ -134,8 +148,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     internal Action<VM_CharacterViewer>? BuildLiveOverlay(string overlay)
     {
         if (overlay.Length == 0) return null;
-        var diag = new System.Runtime.CompilerServices.StrongBox<string?>();
-        return BuildMeasurementOverlayHook(overlay.Split('\u001f'), diag);
+        return BuildMeasurementOverlayHook(overlay.Split('\u001f'), new OverlayDiagnostics());
     }
 
     /// <summary>The cached image for a key: Ready is false while it has not rendered yet; a ready
@@ -143,13 +156,23 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     internal (bool Ready, BitmapSource? Image) Lookup(string presetLabel, int weight, float azimuth, string overlay)
         => _images.TryGetValue(new RenderKey(presetLabel, weight, azimuth, overlay), out var img) ? (true, img) : (false, null);
 
-    /// <summary>"Rendering done / wanted..." over <paramref name="keys"/>, or "" when all are cached.</summary>
+    /// <summary>"Rendering done / wanted..." over <paramref name="keys"/>, plus why their measurement overlay
+    /// draws nothing when the body lacks the shapes it is measured on. "" when there is nothing to say.</summary>
     internal string DescribeProgress(IEnumerable<RenderKey> keys)
     {
         var wanted = keys.Distinct().ToList();
         int done = wanted.Count(k => _images.ContainsKey(k));
-        return done < wanted.Count ? $"Rendering {done} / {wanted.Count}..." : "";
+        string progress = done < wanted.Count ? $"Rendering {done} / {wanted.Count}..." : "";
+        var missing = wanted.Select(k => k.Overlay).Distinct()
+            .SelectMany(o => _missingShapesByOverlay.TryGetValue(o, out var shapes) ? shapes : Array.Empty<string>())
+            .Distinct().ToList();
+        return missing.Count == 0 ? progress : $"{DescribeMissingShapes(_bodyTypeName, missing)} {progress}".TrimEnd();
     }
+
+    /// <summary>User-facing reason an overlay is missing (<see cref="OverlayRegionResolver.FindMissingShapes"/>).</summary>
+    internal static string DescribeMissingShapes(string bodyTypeName, IReadOnlyList<string> missingShapes)
+        => $"Measurements can't be drawn: the {bodyTypeName} rules measure the body shape "
+            + string.Join(", ", missingShapes.Select(s => $"\"{s}\"")) + ", which the body shown does not have.";
 
     /// <summary>Renders missing images one at a time on the UI thread's async flow (the renderer does
     /// the GL work on its own thread). Re-reads the wanted list after every image, so the owner's
@@ -212,7 +235,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
         // The NPC whose weight matches this image's, so its baked head fits the morphed body's neck.
         var scene = _scenes.For(key.Weight);
         var vm = _renderSettingsSource;
-        var overlayDiag = new System.Runtime.CompilerServices.StrongBox<string?>();
+        var overlayDiag = new OverlayDiagnostics();
         int width = ImageWidth, height = ImageHeight;
         var request = new NpcRenderRequest
         {
@@ -264,11 +287,12 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
         var sw = Stopwatch.StartNew();
         byte[] bgra = await FallbackPreviewControllerRegistry.SharedRenderer.RenderToBgra32Async(request);
         sw.Stop();
+        if (key.Overlay.Length > 0) _missingShapesByOverlay[key.Overlay] = overlayDiag.MissingShapes;
         if (key.Overlay.Length > 0 && !_loggedFirstOverlay)
         {
             _loggedFirstOverlay = true;
             _logger?.LogMessage($"{_logName}: first measurement overlay ('{key.PresetLabel}' W{key.Weight}): "
-                + (overlayDiag.Value ?? "hook never ran"));
+                + (overlayDiag.Summary ?? "hook never ran"));
         }
         if (!_loggedFirstRender)
         {
@@ -308,8 +332,9 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
     /// <paramref name="measurementNames"/>' lines on the render's own deformed mesh. Key vertices
     /// resolve through <see cref="MeasurementMath.TryResolveKeyVertex"/> -- the same resolution the
     /// scan used for this preset -- rather than the live preview's cached indices, which belong to a
-    /// different body. Runs on the render thread, so it only reads the immutable snapshots taken at
-    /// open time. RegionVolume measurements have no line geometry; they, and measurements whose key
+    /// different body; regions resolve against this render's body too
+    /// (<see cref="OverlayRegionResolver"/>). Runs on the render thread, so it only reads the snapshots
+    /// taken at open time. RegionVolume measurements have no line geometry; they, and measurements whose key
     /// vertices come from a Region, instead tint that region's surface translucent cyan
     /// (<see cref="VM_BodyTypeProfile.AppendMeasurementRegionTint"/>).
     /// <para><paramref name="diag"/> receives a one-line summary (specs found, each vertex ref's
@@ -326,20 +351,29 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
         };
 
     private Action<VM_CharacterViewer> BuildMeasurementOverlayHook(IReadOnlyList<string> measurementNames,
-        System.Runtime.CompilerServices.StrongBox<string?> diag)
+        OverlayDiagnostics diag)
     {
         var keyVerts = _keyVertsByName;
-        var regions = _resolvedRegions;
+        var regionResolver = _regionResolver;
         var allSpecs = _lineSpecs;
         var specs = measurementNames
             .Where(n => allSpecs.ContainsKey(n))
             .Select(n => (Name: n, Spec: allSpecs[n]))
             .ToList();
+        var regionNames = OverlayRegionResolver.CollectRegionNames(specs.Select(s => s.Name), allSpecs, keyVerts);
         return vm =>
         {
             var refResults = new List<string>();
             try
             {
+                var loadedShapes = vm.GetCurrentShapeVertexCounts().Keys;
+                diag.MissingShapes = regionResolver.FindMissingShapes(specs.Select(s => s.Name), allSpecs, keyVerts, loadedShapes);
+
+                // From this scene's own body, never the editor viewer's: that one may still be loading.
+                var regions = regionResolver.Resolve(regionNames,
+                    (shape, weight) => vm.BodyShape().GetZeroedShapePositions(shape, weight),
+                    shape => vm.GetShapeIndices(shape));
+
                 OpenTK.Mathematics.Vector3? Resolve(string refName)
                 {
                     OpenTK.Mathematics.Vector3? r = MeasurementMath.TryResolveKeyVertex(refName, keyVerts,
@@ -360,7 +394,7 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
                 // A Girth draws its tape path, measured on this render's own deformed mesh.
                 int AppendGirth(VM_BodyTypeProfile.MeasurementLineSpec spec, string? label,
                     List<(OpenTK.Mathematics.Vector3 A, OpenTK.Mathematics.Vector3 B, OpenTK.Mathematics.Vector3 Color, string? Label)> segs)
-                    => regions != null && regions.TryGetValue(spec.RegionRefName, out var girthRegion)
+                    => regions.TryGetValue(spec.RegionRefName, out var girthRegion)
                         ? VM_BodyTypeProfile.AppendGirthTapeSegments(girthRegion, vm.GetShapePositions(girthRegion.ShapeName),
                             spec.GirthAggregate, spec.GirthStep, label, segs)
                         : 0;
@@ -380,15 +414,15 @@ internal sealed class SpreadThumbnailRenderer : IDisposable
                 var tint = VM_BodyTypeProfile.BuildMeasurementRegionTint(vm, regions, regionTints, tintResults);
                 vm.BodyShape().SetMeasurementRegionTint(tint.Triangles, tint.Ranges);
 
-                diag.Value = $"{specs.Count}/{measurementNames.Count} measurement(s) have line specs; "
+                diag.Summary = $"{specs.Count}/{measurementNames.Count} measurement(s) have line specs; "
                     + $"refs [{string.Join(", ", refResults.Distinct())}]; {segments.Count} segment(s); "
                     + $"regions [{string.Join(", ", tintResults)}]; "
-                    + $"shapes [{string.Join(", ", vm.GetCurrentShapeVertexCounts().Keys)}]; "
+                    + $"shapes [{string.Join(", ", loadedShapes)}]; "
                     + DescribeLineGlState(segments.Count > 0 ? segments[0].A : null);
             }
             catch (Exception ex)
             {
-                diag.Value = $"hook threw after refs [{string.Join(", ", refResults)}]: {ex.GetType().Name}: {ex.Message}";
+                diag.Summary = $"hook threw after refs [{string.Join(", ", refResults)}]: {ex.GetType().Name}: {ex.Message}";
                 throw;
             }
         };

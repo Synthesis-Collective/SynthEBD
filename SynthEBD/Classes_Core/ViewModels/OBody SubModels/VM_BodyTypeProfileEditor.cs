@@ -50,6 +50,7 @@ public class VM_BodyTypeProfileEditor : VM
     private readonly SynthEBDPaths _paths;
     private readonly VM_BodyShapeDescriptorSelectionMenu.Factory _filterFactory;
     private readonly InstalledBodyTypeDetector _bodyTypeDetector;
+    private readonly BodyTypeSourceMeshes _sourceMeshes;
     private readonly Func<VM_BodySlideCompare> _compareFactory;
     private readonly CharacterPreviewCache _previewCache;
 
@@ -85,7 +86,8 @@ public class VM_BodyTypeProfileEditor : VM
         InstalledBodyTypeDetector bodyTypeDetector,
         SliderNameCatalog sliderNameCatalog,
         Func<VM_BodySlideCompare> compareFactory,
-        CharacterPreviewCache previewCache)
+        CharacterPreviewCache previewCache,
+        BodyTypeSourceMeshes sourceMeshes)
     {
         _logger = logger;
         _previewCache = previewCache;
@@ -95,6 +97,7 @@ public class VM_BodyTypeProfileEditor : VM
         _filterFactory = filterFactory;
         _paths = paths;
         _bodyTypeDetector = bodyTypeDetector;
+        _sourceMeshes = sourceMeshes;
         _compareFactory = compareFactory;
         SliderNames = sliderNameCatalog;
 
@@ -306,6 +309,8 @@ public class VM_BodyTypeProfileEditor : VM
                         {
                             _syncingBodyTypeSelection = false;
                         }
+                        // Not a sync echo: the user picked this body type.
+                        _ = CheckInstalledBodyAsync(notify: true);
                     }
                     RefreshActiveRuleFileLabel();
                     break;
@@ -351,6 +356,7 @@ public class VM_BodyTypeProfileEditor : VM
                     // data is in scope), so this load is optimistic — preset updates between
                     // sessions are caught and rescanned then.
                     if (SelectedProfile != null) HydrateMeasurementCacheFromDisk(SelectedProfile);
+                    _ = CheckInstalledBodyAsync(notify: false);
 
                     // Re-validate the (just-hydrated) cache against the current vertex + measurement
                     // definitions so a definition edited and saved since the last scan — e.g. a key
@@ -492,6 +498,57 @@ public class VM_BodyTypeProfileEditor : VM
     /// <summary>Display name + file name of the rule file currently active for
     /// <see cref="SelectedBodyType"/>, or a hint when none exists yet.</summary>
     public string ActiveRuleFileLabel { get; set; } = "";
+
+    /// <summary>Why the selected body type can't be worked on properly with the body that wins in the data
+    /// folder; empty when they match or it can't be told. Shown as a banner over the whole editor.</summary>
+    public string InstalledBodyWarning { get; private set; } = "";
+    public bool HasInstalledBodyWarning => InstalledBodyWarning.Length > 0;
+
+    private int _installedBodyCheckGeneration;
+    private readonly HashSet<string> _installedBodyPopupShown = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Compares the selected body type with the installed body
+    /// (<see cref="BodyTypeSourceMeshes.FindMismatch"/>, off the UI thread) and updates
+    /// <see cref="InstalledBodyWarning"/>. With <paramref name="notify"/> a mismatch also pops up a message, once
+    /// per body type per session. A newer selection supersedes a check still running.</summary>
+    private async System.Threading.Tasks.Task CheckInstalledBodyAsync(bool notify)
+    {
+        int generation = ++_installedBodyCheckGeneration;
+        string bodyType = SelectedBodyType?.Trim() ?? "";
+        InstalledBodyWarning = "";
+        if (bodyType.Length == 0) return;
+        try
+        {
+            var gender = _patcherState?.OBodySettings?.BodyTypeRegistry?
+                .FirstOrDefault(e => e != null && string.Equals(e.Name, bodyType, StringComparison.OrdinalIgnoreCase))?.Gender ?? Gender.Female;
+            var shapes = SelectedProfile?.KeyVertices.Select(k => k.ShapeName ?? "").Where(s => s.Length > 0).Distinct().ToList()
+                ?? new List<string>();
+            var counts = SelectedProfile?.DumpToModel().Fingerprint?.ShapeVertexCounts ?? new Dictionary<string, int>();
+
+            var mismatch = await System.Threading.Tasks.Task.Run(() => _sourceMeshes.FindMismatch(bodyType, gender, counts, shapes));
+            if (generation != _installedBodyCheckGeneration || mismatch == null) return;
+
+            InstalledBodyWarning = DescribeInstalledBodyMismatch(bodyType, mismatch);
+            _logger?.LogMessage("BodyTypeProfileEditor: " + InstalledBodyWarning);
+            if (notify && _installedBodyPopupShown.Add(bodyType))
+                MessageWindow.DisplayNotificationOK($"{bodyType} is not the installed body", InstalledBodyWarning);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError("BodyTypeProfileEditor: could not compare the selected body type with the installed body: "
+                + ExceptionLogger.GetExceptionStack(ex));
+        }
+    }
+
+    internal static string DescribeInstalledBodyMismatch(string bodyType, BodyTypeSourceMeshes.InstalledBodyMismatch mismatch)
+    {
+        var installed = new List<string>();
+        if (mismatch.Worn != null) installed.Add(mismatch.Worn);
+        if (mismatch.Ube != null) installed.Add(mismatch.Ube + " (at UBE's own path)");
+        return $"You selected {bodyType}, but the body that wins in your load order is {string.Join(" and ", installed)}. "
+            + $"Previews show the wrong mesh, measurement lines may not be drawn, and new scans will be wrong or fail. "
+            + $"To work on {bodyType}, make its body win in your mod manager and restart SynthEBD, or pick the installed body type.";
+    }
 
     /// <summary>True while the SelectedBodyType ↔ SelectedProfile sync is writing, so the echo is ignored.</summary>
     private bool _syncingBodyTypeSelection;
@@ -908,6 +965,7 @@ public class VM_BodyTypeProfileEditor : VM
             _syncingBodyTypeSelection = false;
         }
         RefreshActiveRuleFileLabel();
+        _ = CheckInstalledBodyAsync(notify: false); // also covers a body type with no profile
     }
 
     public void DumpViewModelToModel(Settings_OBody model)
@@ -8750,50 +8808,23 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
         HasUnresolvedRegions = unresolved > 0;
     }
 
-    /// <summary>
-    /// Re-evaluates every measurement against <see cref="ActiveViewer"/> and writes the
-    /// result back into each <see cref="VM_MeasurementDefinition.LiveValue"/>. Called after
-    /// any structural change (vertex add, measurement edit) and externally when the viewer's
-    /// preset/weight changes.
-    /// </summary>
-    /// <summary>Everything Show Spread needs to draw measurement lines on an offscreen render,
-    /// snapshotted on the UI thread so the render thread only reads immutable copies: the key
-    /// vertices by name, the Regions resolved against the sliders-0 mesh (preset-independent, so
-    /// safe to reuse for every preset), each measurement's line spec by name (first row wins,
-    /// matching the evaluator), and the Regions each measurement depends on by name (a RegionVolume
-    /// measurement's own region plus the region behind any Region-strategy key vertex it references).</summary>
+    /// <summary>Everything the image windows need to draw measurement overlays, snapshotted on the UI
+    /// thread so the render thread only reads immutable copies: the key vertices by name, a resolver
+    /// over the region definitions (first row wins on a duplicate name), and each measurement's line
+    /// spec by name (first row wins, matching the evaluator). Regions are not resolved here: the
+    /// editor's viewer may have no body loaded yet when a window opens, so each one is resolved
+    /// against the scene it is drawn on (<see cref="OverlayRegionResolver"/>).</summary>
     internal (IReadOnlyDictionary<string, NamedKeyVertex> KeyVertsByName,
-              IReadOnlyDictionary<string, RegionVolumeEvaluator.ResolvedRegion>? ResolvedRegions,
-              IReadOnlyDictionary<string, VM_BodyTypeProfile.MeasurementLineSpec> SpecsByName,
-              IReadOnlyDictionary<string, IReadOnlyList<string>> RegionNamesByMeasurement)
-        SnapshotMeasurementOverlayInputs(VM_CharacterViewer viewer)
+              OverlayRegionResolver Regions,
+              IReadOnlyDictionary<string, VM_BodyTypeProfile.MeasurementLineSpec> SpecsByName)
+        SnapshotMeasurementOverlayInputs()
     {
         var keyVertsByName = KeyVertices
             .Where(k => !string.IsNullOrEmpty(k.Name))
             .GroupBy(k => k.Name)
             .ToDictionary(g => g.Key, g => g.First().DumpToModel(), StringComparer.Ordinal);
 
-        var regionNamesByMeasurement = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach (var m in Measurements)
-        {
-            if (m == null || string.IsNullOrEmpty(m.Name) || regionNamesByMeasurement.ContainsKey(m.Name)) continue;
-            regionNamesByMeasurement[m.Name] = CollectMeasurementRegionNames(m, keyVertsByName);
-        }
-
-        Dictionary<string, RegionVolumeEvaluator.ResolvedRegion>? resolvedRegions = null;
-        if (viewer != null && Regions.Count > 0
-            && (KeyVertices.Any(k => k != null && k.Strategy == KeyVertexStrategy.Region)
-                || regionNamesByMeasurement.Values.Any(n => n.Count > 0)))
-        {
-            resolvedRegions = new Dictionary<string, RegionVolumeEvaluator.ResolvedRegion>(StringComparer.Ordinal);
-            foreach (var r in Regions)
-            {
-                var rm = r.DumpToModel();
-                if (string.IsNullOrEmpty(rm.Name) || resolvedRegions.ContainsKey(rm.Name)) continue;
-                var rr = GetOrResolveRegion(viewer, rm);
-                if (rr != null) resolvedRegions[rm.Name] = rr;
-            }
-        }
+        var regions = new OverlayRegionResolver(Regions.Select(r => r.DumpToModel()), _parent?.PreviewWeight ?? 0);
 
         var specs = new Dictionary<string, VM_BodyTypeProfile.MeasurementLineSpec>(StringComparer.Ordinal);
         foreach (var m in Measurements)
@@ -8801,9 +8832,15 @@ public partial class VM_BodyTypeProfile : VM, GongSolutions.Wpf.DragDrop.IDropTa
             if (m == null || string.IsNullOrEmpty(m.Name) || specs.ContainsKey(m.Name)) continue;
             specs[m.Name] = LineSpecOf(m);
         }
-        return (keyVertsByName, resolvedRegions, specs, regionNamesByMeasurement);
+        return (keyVertsByName, regions, specs);
     }
 
+    /// <summary>
+    /// Re-evaluates every measurement against <see cref="ActiveViewer"/> and writes the
+    /// result back into each <see cref="VM_MeasurementDefinition.LiveValue"/>. Called after
+    /// any structural change (vertex add, measurement edit) and externally when the viewer's
+    /// preset/weight changes.
+    /// </summary>
     public void RefreshMeasurementValues()
     {
         // Inside a batch (undo restore, bulk load) run once when the batch closes.
