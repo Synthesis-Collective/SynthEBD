@@ -13,11 +13,14 @@ string[] property TriggerEventNames auto
 Spell property SynthEBDFaceTextureSpell Auto
 string property ScriptEditorIdMode Auto
 
-string SCRIPT_VERSION = "1.1.0" ; Bump this when making changes so users can verify the correct .pex is loaded in-game
+string SCRIPT_VERSION = "1.1.1" ; Bump this when making changes so users can verify the correct .pex is loaded in-game
 
 float lastTextureApplyTime = 0.0 ; Tracks when textures were last applied to suppress self-triggered OnNiNodeUpdate feedback loops
 float NPC_COOLDOWN = 3.0 ; Cooldown in seconds for NPCs after texture application before accepting another OnNiNodeUpdate
 float PLAYER_COOLDOWN = 10.0 ; Longer cooldown for the player, who receives far more NiNodeUpdate events from other mods (RaceMenu, camera, animations, etc.)
+
+Actor myTarget ; The actor this effect is on. OnNiNodeUpdate is sent to every registered effect for every actor, so each effect answers only for its own.
+bool targetLookedUp = false ; Set once an effect without a stored target has looked it up, so an effect whose NPC is gone does not log an error on every update
 
 State Busy
 	; While Busy, silently drop all incoming events to prevent re-entrant calls
@@ -26,10 +29,14 @@ State Busy
 
 	Event OnSynthEBDSubscribedEvent(string eventName, string strArg, float numArg, Form sender)
 	EndEvent
+
+	Event OnUpdate()
+	EndEvent
 EndState
 
 EVENT OnEffectStart(Actor akTarget, Actor akActor)
 	debug.Trace("SynthEBD: FaceTextureScript v" + SCRIPT_VERSION + " loaded")
+	myTarget = akTarget
 	RegisterForNiNodeUpdate() ; Registers for the NiNodeUpdate event
 	RegisterForCustomEvents() ; Registers for additional events via the SynthEBD UI
 	RegisterForModEvent("SynthEBD_ReloadFaces", "OnGameHasLoaded")
@@ -38,20 +45,35 @@ EVENT OnEffectStart(Actor akTarget, Actor akActor)
 EndEvent
 
 Event OnNiNodeUpdate(ObjectReference akActorRef) ; Other scripts calling QueNiNodeUpdate overrides the SynthEBD-applied face texture, so the texture needs to be re-applied on this event.
+	if (!myTarget && !targetLookedUp) ; Effects saved by script versions before 1.1.1 never stored their target
+		myTarget = GetTargetActor()
+		targetLookedUp = true ; Set after the lookup, so that an update arriving during it is not dropped
+	endIf
+	if (akActorRef != myTarget)
+		return
+	endIf
+
 	; Suppress self-triggered feedback: SetNodeTextureSet fires OnNiNodeUpdate,
 	; which would re-enter SetTextures, causing a rapid-fire loop.
 	float elapsed = Utility.GetCurrentRealTime() - lastTextureApplyTime
 	Actor akActor = akActorRef as Actor
 	if (akActor)
-		if (akActor == PlayerREF && elapsed < PLAYER_COOLDOWN)
-			return
-		elseif (akActor != PlayerREF && elapsed < NPC_COOLDOWN)
+		float cooldown = NPC_COOLDOWN
+		if (akActor == PlayerREF)
+			cooldown = PLAYER_COOLDOWN
+		endIf
+		if (elapsed < cooldown)
+			RegisterForSingleUpdate(cooldown - elapsed) ; This update also discarded the face texture, so re-apply it once the cooldown ends. Repeated updates share one retry.
 			return
 		endIf
 		SetTextures(akActor, "OnNiNodeUpdate")
 	else
 		VerboseLogger("SynthEBD: " + akActorRef  + "received an NiNodeUpdate but is not an actor", VerboseMode.GetValue(), true)	
 	EndIf
+EndEvent
+
+Event OnUpdate() ; Deferred re-application for an OnNiNodeUpdate that arrived during the cooldown
+	SetTextures(myTarget, "Deferred OnNiNodeUpdate")
 EndEvent
 
 Event OnSynthEBDSubscribedEvent(string eventName, string strArg, float numArg, Form sender) ; Re-apply face texture on custom events registered via SynthEBD UI (must match these params)
@@ -67,6 +89,9 @@ Event OnGameHasLoaded()
 		return
 	endif
 	actor akActor = GetTargetActor()
+	if (akActor)
+		myTarget = akActor
+	endIf
 	SetTextures(akActor, "Game Reload")
 EndEvent
 
