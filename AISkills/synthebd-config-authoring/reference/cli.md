@@ -21,7 +21,7 @@ SynthEBD.CLI <verb> [options]
 Exit codes everywhere: **0** success · **1** findings (validation errors; an NPC with zero
 assignments) · **2** fatal (bad arguments, environment/settings failure, config/NPC not found).
 
-`validate`, `scan`, `draft`, and `simulate` need a resolvable game environment (Skyrim install).
+`validate`, `scan`, `draft`, `simulate`, and `patch` need a resolvable game environment (Skyrim install).
 `package`, `archive-list`, and `archive-extract` run without one.
 
 ---
@@ -161,6 +161,30 @@ JSON shape (abridged):
 ```
 
 Exit 1 when any NPC ends with zero assignments or a failure reason (e.g. no gender-matching config).
+
+---
+
+## patch
+
+The GUI's Run button, headless: runs the full patcher with the loaded settings and writes the output
+plugin, scripts and assignment files.
+
+```
+SynthEBD.CLI patch [--out <dir>] [--output-mod <name>] [--json]
+```
+
+- `--out` defaults to the output folder in General Settings, and is created if missing. The run stops
+  with exit 2 if neither is set, or if the folder is the game's Data folder.
+- As in the GUI, the script output from the previous run is **deleted from the output folder first**.
+- Settings are never written back, so consistency assignments made by the run are not saved.
+- Every enabled axis runs (assets, body shape, height, head parts) with the instance's own settings.
+- The run stops before patching if a selected config's record template plugin is not in the instance's
+  `Record Templates` folder. Without it, NPCs would be assigned but get no records.
+
+JSON shape: `Success`, `Failure`, `OutputFolder`, `OutputPlugin`, `Seconds`, `FilesWritten` (relative
+to the output folder), `SuppressedDialogs`.
+
+Exit 1 when pre-run validation fails or the output plugin was not written; the log on stderr says why.
 
 ---
 

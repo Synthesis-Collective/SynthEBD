@@ -19,6 +19,7 @@ public enum CliVerb
     Measure,
     Evaluate,
     Lint,
+    Patch,
 }
 
 /// <summary>How the draft verb disposes of duplicate (byte-identical) textures.</summary>
@@ -240,6 +241,9 @@ VERBS:
                conditions on disabled measurements, repeated/implied conditions and repeated routes,
                measurements/key vertices/regions no rule reads, Left/Right names on the wrong side.
                Read-only.
+  patch        Run the patcher with the loaded settings (the GUI's Run button, headless) and write
+               the output plugin, scripts and assignment files to the output folder. Deletes the
+               previous script output there first, like the GUI. Never writes settings back.
   help         Show this help.
 
 WORKING-FOLDER LAYOUT (scan/draft):
@@ -350,11 +354,16 @@ BODY TYPE RULE OPTIONS (measure / evaluate / lint):
   --respect-manual         evaluate: apply the presets' Manual annotations as the patcher does. Default:
                            classify by rules alone.
 
+PATCH OPTIONS:
+  --out <dir>              Output folder (created if missing). Default: the output folder in General
+                           Settings. The game's Data folder is refused.
+  --output-mod <name>      Output plugin name without extension (default: the instance's own setting).
+
 EXIT CODES:
   0  success / all configs valid / every simulated NPC received assignments / no label differences /
-     no lint errors / every slice measured
+     no lint errors / every slice measured / patch written
   1  validation errors found / at least one simulated NPC received no assignments / labels differ /
-     lint errors found / some slices failed to measure
+     lint errors found / some slices failed to measure / pre-run validation failed or no patch written
   2  fatal error (bad arguments, environment/settings failed to load, config/NPC not found)";
 
     /// <summary>Parses the raw command line, throwing <see cref="CliArgumentException"/> on malformed input.</summary>
@@ -381,6 +390,7 @@ EXIT CODES:
             "measure" => CliVerb.Measure,
             "evaluate" => CliVerb.Evaluate,
             "lint" => CliVerb.Lint,
+            "patch" => CliVerb.Patch,
             "help" or "--help" or "-h" or "-?" or "/?" => CliVerb.Help,
             _ => throw new CliArgumentException("Unknown verb: " + args[0]),
         };

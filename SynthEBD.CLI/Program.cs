@@ -98,6 +98,7 @@ internal static class Program
                     CliVerb.Measure => await MeasureVerb.RunAsync(options, resultWriter),
                     CliVerb.Evaluate => await EvaluateVerb.RunAsync(options, resultWriter),
                     CliVerb.Lint => await LintVerb.RunAsync(options, resultWriter),
+                    CliVerb.Patch => await PatchVerb.RunAsync(options, resultWriter),
                     _ => throw new InvalidOperationException("Unhandled verb: " + options.Verb),
                 };
             }
