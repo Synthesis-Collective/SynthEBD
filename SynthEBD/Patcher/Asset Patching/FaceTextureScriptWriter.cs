@@ -106,18 +106,23 @@ public class FaceTextureScriptWriter
         }
         scriptApplyFaceTexture.Properties.Add(playerRefProperty);
 
-        ScriptStringListProperty customTriggerEventsProperty = new();
-        customTriggerEventsProperty.Name = "TriggerEventNames";
-        for (int i = 0; i < customEventNames.Count; i++)
+        // Leave the property out when there are no events: the game rejects an empty array ("the value is the
+        // incorrect type") and logs that once per affected NPC. The script reads the unset property as no events.
+        if (customEventNames.Count > 0)
         {
-            if (i == 128)
+            ScriptStringListProperty customTriggerEventsProperty = new();
+            customTriggerEventsProperty.Name = "TriggerEventNames";
+            for (int i = 0; i < customEventNames.Count; i++)
             {
-                _logger.LogError("Only the first 128 trigger events for the Face Texture Script will be used due to Papyrus array size limit");
-                break;
+                if (i == 128)
+                {
+                    _logger.LogError("Only the first 128 trigger events for the Face Texture Script will be used due to Papyrus array size limit");
+                    break;
+                }
+                customTriggerEventsProperty.Data.Add(customEventNames[i]);
             }
-            customTriggerEventsProperty.Data.Add(customEventNames[i]);
+            scriptApplyFaceTexture.Properties.Add(customTriggerEventsProperty);
         }
-        scriptApplyFaceTexture.Properties.Add(customTriggerEventsProperty);
 
         ScriptObjectProperty faceTextureSpellProperty = new() { Name = "SynthEBDFaceTextureSpell", Flags = ScriptProperty.Flag.Edited };
         faceTextureSpellProperty.Object.SetTo(SPELFixFaceTexture);
